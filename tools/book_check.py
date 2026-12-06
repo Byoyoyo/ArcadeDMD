@@ -1,14 +1,16 @@
-"""The book of moves of the fighters (1.41), checked three ways. Every fighter of the games that list their desperation
+"""The book of moves of the fighters (1.41) and what stands beside it, checked. Every fighter of the games that list their desperation
 moves has special moves to show, and they hold in the panel: alone, with two players, and once the desperation moves
 have come forward, with arrows and letters a player can read. A recorded game of The King of Fighters '98 and one of
 '97 with two players are then played on the HD screen: the book is drawn, the desperation moves come forward when one
-can come out, and the setting of the window turns the book off. Run by the check of every pull request.
+can come out, and the setting of the window turns the book off. In the other fighting games the super gauge is never
+drawn over the panel of the moves. Run by the check of every pull request.
 
-Le carnet de coups des combattants, contrôlé de trois façons. Chaque combattant des jeux qui listent leurs coups
+Le carnet de coups des combattants et ce qui l'entoure, contrôlés. Chaque combattant des jeux qui listent leurs coups
 désespérés a des coups spéciaux à montrer, et ils tiennent dans le panneau : seul, à deux joueurs, et quand les coups
 désespérés sont passés devant, avec des flèches et des lettres lisibles. Une partie enregistrée de The King of
 Fighters '98 et une de '97 à deux joueurs sont ensuite jouées sur l'écran HD : le carnet est dessiné, les coups
-désespérés passent devant quand l'un d'eux peut sortir, et le réglage de la fenêtre coupe le carnet.
+désespérés passent devant quand l'un d'eux peut sortir, et le réglage de la fenêtre coupe le carnet. Dans les autres
+jeux de combat la jauge de super n'est jamais dessinée sur le panneau des coups.
 
 usage: python tools/book_check.py
 """
@@ -156,6 +158,54 @@ def check_screen():
     assert lit(off[2], 1160, 1860, 340, 450) and not lit(off[2], 1500, 1890, 4, 44), "PRESS START big, none in the top row"
 
 
+def check_gauge():
+    """In the other fighting games a side shows the super gauge or the panel of its moves, which has its own gauge,
+    never one over the other. The demo of Art of Fighting is played: the player has his panel, the other side its gauge.
+    / Dans les autres jeux de combat un côté montre la jauge de super ou le panneau de ses coups, qui a sa propre jauge,
+    jamais l'un sur l'autre."""
+    import dmd.hd as hd
+    clock, drawn = [0.0], {"panel": set(), "gauge": set()}
+    real_panel, real_gauge = hd.draw_specials, hd.HDRenderer.draw_super
+
+    def panel(view, screen, moves, specials, side, *args, **kw):
+        drawn["panel"].add((clock[0], side))
+        return real_panel(view, screen, moves, specials, side, *args, **kw)
+
+    def gauge(self, screen, vals, side, *args, **kw):
+        if vals.get("power" if side == "p1" else "power_p2") is not None:
+            drawn["gauge"].add((clock[0], side))
+        return real_gauge(self, screen, vals, side, *args, **kw)
+
+    hd.draw_specials, hd.HDRenderer.draw_super = panel, gauge
+    try:
+        log = app.Logger(None, echo=False)
+        conf = dict(app.load_config(ROOT, log), retroarch={"enabled": False}, textfiles={"enabled": False})
+        for stage in (False, True):
+            said = []
+            out = PreviewOutput({"enabled": True, "x": 0, "y": 0, "width": W, "height": H, "mode": "always", "style": "hd",
+                                 "logos": False, "fight_stage": stage}, said.append)
+            out.hd_view.clock = lambda: clock[0]
+            eng = app.Engine(ROOT, conf, [out], log, demo_game="aof")
+            eng.demo_until = None
+            drawn["panel"].clear()
+            drawn["gauge"].clear()
+            t = 0.0
+            while t <= 24.0:
+                clock[0] = t
+                frame = eng.step(t)
+                if t >= 12.0:
+                    out.hd_next = 0.0
+                    out.send(frame)
+                    assert out.hd_view is not None and out.hd_off is None, f"aof: the HD screen gave up at {t:.1f} s ({said[-1:]})"
+                t = round(t + 0.08, 4)
+            out.close()
+            where = "with the stage" if stage else "on black"
+            assert {s for _, s in drawn["panel"]} == {"p1"}, f"{where}: the player has the panel of his moves ({drawn['panel']})"
+            assert {s for _, s in drawn["gauge"]} == {"p2"}, f"{where}: the gauge on the other side only ({sorted(drawn['gauge'])[:4]})"
+    finally:
+        hd.draw_specials, hd.HDRenderer.draw_super = real_panel, real_gauge
+
+
 def check_window():
     with tempfile.TemporaryDirectory() as tmp:
         routes = gui_setup.Setup(tmp, lambda *_: None).routes()
@@ -173,6 +223,8 @@ def main():
     print(f"ok  layout ({n} fighters, the desperation moves at their widest for {most})")
     check_screen()
     print("ok  screen")
+    check_gauge()
+    print("ok  gauge")
     check_window()
     print("ok  window")
     return 0

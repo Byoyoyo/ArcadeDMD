@@ -1122,7 +1122,7 @@ class HDRenderer:
                     xc = (S(36) + cx - S(176)) / 2 if side == "p1" else (cx + S(176) + W - S(36)) / 2
                     t = self.text(word, "xbold", S(92), col, glow=0.35)
                     self.plain_jobs.append(lambda scr, t=t, xc=xc: self.put(scr, t, xc, S(396), "center", "middle"))
-            else:
+            elif not panel and not team:          # the super gauge, where no panel and no team take its place
                 self.draw_super(screen, vals, side, now, room, self._level_top(eng, side), game, name if human else None)
         credits = _num(vals.get("credits"))
         if credits is not None and self.fight_cbar is not None:  # as in Metal Slug: the coin (€), CRÉDITS 07 / comme Metal Slug
