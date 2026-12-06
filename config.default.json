@@ -33,6 +33,8 @@
       "mode": "games",
       "takeover": "known",
       "style": "led",
+      "fight_stage": false,
+      "fight_book": true,
       "launchbox": "",
       "coins": true,
       "dim": 30,
@@ -83,6 +85,12 @@
       "every": 2.0,
       "dir": ""
     }
+  },
+  "retroachievements": {
+    "enabled": false,
+    "user": "",
+    "key": "",
+    "every": 15
   },
   "coin_buttons": {
     "left": null,

@@ -9,7 +9,7 @@ Score, vies, crédits et événements des jeux MAME et RetroArch en direct sur l
 [Ce qu'il fait](#ce-quil-fait) · [Les jeux en images](#les-jeux-en-images) · [Démarrage rapide](#démarrage-rapide) · [Le wiki](#le-wiki)
 
 ![The King of Fighters '98 sur un marquee HD, l'ILLUSION DANCE de King](wiki/images/kof98_desperation_move.gif)
-![Metal Slug 3 sur un marquee HD, BOSS DESTROYED et MISSION COMPLETE](wiki/images/metal_slug_3_mission_complete.gif)
+![Metal Slug 3 sur un marquee HD, BOSS DESTROYED, puis le score et le bilan de la mission](wiki/images/metal_slug_3_mission_complete.gif)
 ![Sur la borne de l'auteur, K.O., PERFECT et WINNER sur le marquee et dans le jeu](wiki/images/cabinet_kof98_perfect.gif)
 ![L'écran des pièces des jeux de combat sur un marquee HD](wiki/images/coin_screen_hd.gif)
 ![Les mêmes jeux sur une dalle LED 128 x 32](wiki/images/led_reel.gif)
@@ -17,10 +17,11 @@ Score, vies, crédits et événements des jeux MAME et RetroArch en direct sur l
 ## Ce qu'il fait
 
 - Lit la mémoire du jeu en direct, avec un plugin MAME ou par les commandes réseau de RetroArch (FinalBurn Neo, Genesis Plus GX). Rien n'est modifié dans le jeu ni dans l'émulateur.
-- Scènes prêtes pour Metal Slug 1 à 5 et X, les 57 jeux de combat Neo Geo, quatre-vingt-dix-sept jeux Neo Geo faits un par un et tous les autres jeux Neo Geo selon leur genre, tous les jeux Capcom CPS1, CPS2 et CPS3 (34 jeux de combat dans leurs décors et cinquante jeux faits un par un, de Final Fight à 1944), tous les jeux Cave (37 jeux, DoDonPachi, Dai-Ou-Jou, Ketsui, Espgaluda, Mushihime-sama, Deathsmiles, Akai Katana...), After Burner II, Sonic 1 et 2.
-- Scènes HD avec des décors animés qui suivent le stage ou la mission du jeu, et un effet pour chaque événement (coups, combos, K.O., armes, bombes, pièces...).
+- Scènes prêtes pour Metal Slug 1 à 5 et X, les 57 jeux de combat Neo Geo, quatre-vingt-dix-sept jeux Neo Geo faits un par un et tous les autres jeux Neo Geo selon leur genre, tous les jeux Capcom CPS1, CPS2 et CPS3 (34 jeux de combat et cinquante jeux faits un par un, de Final Fight à 1944), tous les jeux Cave (37 jeux, DoDonPachi, Dai-Ou-Jou, Ketsui, Espgaluda, Mushihime-sama, Deathsmiles, Akai Katana...), After Burner II, Sonic 1 et 2.
+- Scènes HD avec des décors animés qui suivent la mission du jeu, et un effet pour chaque événement (coups, combos, K.O., armes, bombes, pièces...). Les combats sont dessinés sur fond noir, où les noms, les jauges et les coups se lisent de loin, et une case de la fenêtre remet les décors qui suivent ceux du jeu.
 - Le logo du jeu au lancement (ton Clear Logo LaunchBox, ou le logo téléchargé par le scraper de RetroBat). Quand personne ne joue, les jeux de combat attendent une pièce. Mets-en une, elle tombe dans la fente, les crédits roulent, puis PRESS START.
-- Dans les jeux de combat Neo Geo, les coups spéciaux de chaque combattant s'affichent sous son nom et s'allument quand ils sont faits au stick, et FIGHT ! arrive avec l'annonce du jeu.
+- Dans les jeux de combat Neo Geo, les coups spéciaux de chaque combattant s'affichent sous son nom et s'allument quand ils sont faits au stick, et FIGHT ! arrive avec l'annonce du jeu. Dans The King of Fighters '97, '98 et 2002 le panneau sous le nom d'un joueur liste tous les coups de son combattant, et ses coups désespérés passent devant quand l'un d'eux peut sortir.
+- Un succès débloqué sur RetroAchievements est annoncé en travers du marquee et sur la dalle LED, avec ses points et ce qu'il reste à débloquer dans le jeu ([Succès RetroAchievements](https://github.com/Byoyoyo/ArcadeDMD/wiki/Succ%C3%A8s-RetroAchievements)).
 - Un robot fait jouer les jeux Neo Geo tout seuls dans RetroArch et les enregistre, pour que chaque fichier de jeu soit vérifié contre une vraie partie (`robot.bat`). Les LED de la borne peuvent suivre le jeu par HyperHDR.
 - Tout est dessiné par le programme. Tes propres images peuvent remplacer certains dessins ([Tes propres images](https://github.com/Byoyoyo/ArcadeDMD/wiki/Tes-propres-images)).
 - Un outil d'apprentissage trouve les adresses manquantes (score, crédits...) à partir de quelques captures.
@@ -29,7 +30,7 @@ Score, vies, crédits et événements des jeux MAME et RetroArch en direct sur l
 
 ## La fenêtre
 
-ArcadeDMD tourne près de l'horloge. Un clic sur son icône ouvre sa fenêtre, avec cinq onglets, État, Écrans, Émulateurs, Frontal et Journal. Voir [Utilisation](https://github.com/Byoyoyo/ArcadeDMD/wiki/Utilisation).
+ArcadeDMD tourne près de l'horloge. Un clic sur son icône ouvre sa fenêtre, avec sept onglets, État, Écrans, Émulateurs, Frontal, Succès, Débogage et Journal. Voir [Utilisation](https://github.com/Byoyoyo/ArcadeDMD/wiki/Utilisation).
 
 ![La fenêtre d'ArcadeDMD, The King of Fighters '98 en cours, le marquee et la dalle LED en direct](docs/images/window_status_fr.jpg)
 
@@ -37,8 +38,8 @@ ArcadeDMD tourne près de l'horloge. Un clic sur son icône ouvre sa fenêtre, a
 
 Chaque jeu a sa scène, mais ceux-ci ont été réglés sur une vraie borne, round après round, avec des vidéos, des photos, les journaux des jeux et, depuis la 1.33, une partie enregistrée en entier (les valeurs lues, la mémoire du jeu, ses captures d'écran, voir [Enregistrer une partie](https://github.com/Byoyoyo/ArcadeDMD/wiki/Enregistrer-une-partie)), jusqu'à ce que le marquee suive le jeu à l'instant près. Les jeux finalisés en 1.33, vérifiés image par image sur une partie enregistrée, sont The King of Fighters '98, les six Metal Slug Neo Geo, Windjammers et Puzzle Bobble 2.
 
-- **The King of Fighters '98.** Ses neuf décors dessinés d'après les lieux du jeu, en style cartoon, qui changent avec les rounds comme dans le jeu, l'écran de sélection qui montre les choix. Sous chaque joueur, ses coups désespérés avec leurs commandes, les flèches qui s'allument quand le stick les fait, RATÉ, DM ! et SDM !, la jauge, les stocks et le MAX comme le jeu les montre. ROUND, FIGHT !, K.O., WIN, PERFECT, le combattant suivant qui entre en scène, l'équipe éliminée, et les matchs gagnés entre deux humains. Voir [Jeux de combat](https://github.com/Byoyoyo/ArcadeDMD/wiki/Jeux-de-combat).
-- **Metal Slug 1 à 5 et X.** Les six, chacun réglé sur une partie enregistrée en entier (1.33). Le soldat choisi (Marco, Tarma, Eri, Fio...) à côté de J1 / J2, son arme et ses munitions, le laser en rayon tenu, les bombes et la grenade qui explose quand celle du jeu explose, les véhicules de chaque joueur (le char, le chameau, le Slugnoid, le Slug Flyer, le Slug Mariner, le Slug Gunner...) avec leur énergie et leurs obus, les vies comme le jeu les écrit, les prisonniers libérés, la vie de tous les ennemis à l'écran, le boss de la mission 1 de chaque jeu avec WARNING, son nom et sa barre de vie (Tetsuyuki, The Keesi II, Iron Nokana MKII, Huge Hermit, Brave Guerrier, Metal Rear), BOSS DÉTRUIT et MISSION COMPLETE au moment du jeu, les décors de chaque mission, les crédits avec la pièce qui tombe. Les boss des missions suivantes sont reconnus à leur vie et nommés d'après la liste du jeu, à confirmer en jouant.
+- **The King of Fighters '98.** L'écran de sélection qui montre les choix. Sous chaque joueur, tous les coups de son combattant avec leurs commandes, les flèches qui s'allument quand le stick les fait, les coups désespérés qui passent devant quand l'un d'eux peut sortir, RATÉ, DM ! et SDM !, la jauge, les stocks et le MAX comme le jeu les montre. Les combats sur fond noir, ou dans ses neuf décors dessinés d'après les lieux du jeu, qui changent avec les rounds comme dans le jeu. ROUND, FIGHT !, K.O., WIN, PERFECT, le combattant suivant qui entre en scène, l'équipe éliminée, et les matchs gagnés entre deux humains. Voir [Jeux de combat](https://github.com/Byoyoyo/ArcadeDMD/wiki/Jeux-de-combat).
+- **Metal Slug 1 à 5 et X.** Les six, chacun réglé sur une partie enregistrée en entier (1.33). Le soldat choisi (Marco, Tarma, Eri, Fio...) à côté de J1 / J2, son arme et ses munitions, le laser en rayon tenu, les bombes et la grenade qui explose quand celle du jeu explose, les véhicules de chaque joueur (le char, le chameau, le Slugnoid, le Slug Flyer, le Slug Mariner, le Slug Gunner...) avec leur énergie et leurs obus, les vies comme le jeu les écrit, les prisonniers libérés, la vie de tous les ennemis à l'écran, le boss de la mission 1 de chaque jeu avec WARNING, son nom et sa barre de vie (Tetsuyuki, The Keesi II, Iron Nokana MKII, Huge Hermit, Brave Guerrier, Metal Rear), BOSS DÉTRUIT et MISSION COMPLETE au moment du jeu, la fin d'une mission racontée en deux écrans (le score minute par minute, puis le bilan et son rang), les décors de chaque mission, les crédits avec la pièce qui tombe. Les boss des missions suivantes sont reconnus à leur vie et nommés d'après la liste du jeu, à confirmer en jouant.
 - **Windjammers.** Le terrain du jeu en carte vivante, le disque et les deux joueurs là où le jeu les met, lus à chaque image, les lobs, un super qui se charge dans un anneau de flammes puis SUPER ! avec le nom du tir, les buts qui poussent toute l'image dans le mur, les sets et le match, les joueurs nommés comme dans le jeu, les pièces comptées même appuyées très vite.
 - **Puzzle Bobble et Puzzle Bobble 2.** Les deux scores, la bulle du lanceur et la suivante à leurs couleurs, la flèche qui tourne comme celle du jeu, chaque bulle tirée qui part dans sa direction, le round, les matchs VS et les manches gagnées.
 - **DoDonPachi.** Le score avec les continues, le compteur de hits, le vaisseau et son type, six stages dessinés d'après les cartes du jeu, et le boss de chaque stage avec sa vie lue dans le jeu, qui tombe quand elle est à zéro.
@@ -48,7 +49,7 @@ Les autres jeux lisent les adresses des bases de codes de triche et de RetroAchi
 
 ## Les jeux en images
 
-Les 155 jeux Neo Geo ci-dessous, chacun sur le marquee HD et, dessous, sur la dalle LED 128 x 32. Les deux sont dessinés par ArcadeDMD lui-même à partir d'une partie enregistrée, avec les fichiers de jeux de cette version. Chaque famille peut se replier.
+Les 155 jeux Neo Geo ci-dessous, chacun sur le marquee HD et, dessous, sur la dalle LED 128 x 32. Les deux sont dessinés par ArcadeDMD lui-même. Les jeux de combat et les Metal Slug sont montrés comme la version 1.41 les dessine, les autres avec les fichiers de jeux de la version 1.39. Chaque famille peut se replier.
 
 <details open>
 <summary><b>Jeux de combat Neo Geo</b> (54)</summary>
@@ -715,7 +716,7 @@ Les 155 jeux Neo Geo ci-dessous, chacun sur le marquee HD et, dessous, sur la da
 
 Ces scènes sont dessinées avec des valeurs simulées, leurs jeux n'ont pas encore été enregistrés.
 
-![Quatre jeux de combat Capcom sur leurs stages](docs/images/hd_capcom_stages.jpg)
+![Quatre jeux de combat Capcom dans leurs décors, comme l'onglet Écrans peut le demander](docs/images/hd_capcom_stages.jpg)
 
 ![Beat'em up Capcom](docs/images/hd_cps_beat_1.jpg)
 
@@ -768,6 +769,7 @@ Chaque étape en détail est dans [Installer ArcadeDMD](https://github.com/Byoyo
 | [OBS et DOFLinx](https://github.com/Byoyoyo/ArcadeDMD/wiki/OBS-et-DOFLinx) | [OBS and DOFLinx](https://github.com/Byoyoyo/ArcadeDMD/wiki/OBS-and-DOFLinx) |
 | [Avec MAME](https://github.com/Byoyoyo/ArcadeDMD/wiki/Avec-MAME) | [MAME](https://github.com/Byoyoyo/ArcadeDMD/wiki/MAME) |
 | [Avec RetroArch](https://github.com/Byoyoyo/ArcadeDMD/wiki/Avec-RetroArch) | [RetroArch](https://github.com/Byoyoyo/ArcadeDMD/wiki/RetroArch) |
+| [Succès RetroAchievements](https://github.com/Byoyoyo/ArcadeDMD/wiki/Succ%C3%A8s-RetroAchievements) | [RetroAchievements](https://github.com/Byoyoyo/ArcadeDMD/wiki/RetroAchievements) |
 | [Jeux de combat](https://github.com/Byoyoyo/ArcadeDMD/wiki/Jeux-de-combat) | [Fighting Games](https://github.com/Byoyoyo/ArcadeDMD/wiki/Fighting-Games) |
 | [Les Metal Slug](https://github.com/Byoyoyo/ArcadeDMD/wiki/Les-Metal-Slug) | [Metal Slug](https://github.com/Byoyoyo/ArcadeDMD/wiki/Metal-Slug) |
 | [Jeux Neo Geo](https://github.com/Byoyoyo/ArcadeDMD/wiki/Jeux-Neo-Geo) | [Neo Geo Games](https://github.com/Byoyoyo/ArcadeDMD/wiki/Neo-Geo-Games) |

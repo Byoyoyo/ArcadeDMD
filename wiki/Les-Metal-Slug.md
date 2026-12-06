@@ -1,6 +1,6 @@
 Metal Slug 1 à 5 et X ont chacun leur propre scène, chacune réglée sur une partie enregistrée en entier sur une vraie borne. Avec RetroArch (cœur FinalBurn Neo) ou MAME.
 
-![Metal Slug 3, BOSS DESTROYED et MISSION COMPLETE](images/metal_slug_3_mission_complete.gif)
+![Metal Slug 3, BOSS DESTROYED, puis le score et le bilan de la mission](images/metal_slug_3_mission_complete.gif)
 
 ## Sur l'écran HD
 

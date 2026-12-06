@@ -15,6 +15,7 @@ Modifie-le avec le Bloc-notes. Un chemin prend des doubles barres obliques inver
 | `intro` | voir plus bas | le logo du jeu quand un jeu démarre |
 | `frontend` | `{"use": "auto", "retrobat": ""}` | d'où viennent les logos des jeux. `"auto"` prend LaunchBox, sinon RetroBat. `"launchbox"`, `"retrobat"` ou `"none"` en imposent un. `"retrobat"` est le dossier de RetroBat quand il n'est pas trouvé tout seul (onglet Frontal de la fenêtre) |
 | `window` | `{"enabled": true}` | `false` coupe la fenêtre et l'icône près de l'horloge |
+| `retroachievements` | `{"enabled": false, "user": "", "key": "", "every": 15}` | le compte RetroAchievements dont les succès débloqués sont annoncés sur le fronton, réglé dans l'onglet Succès de la fenêtre. Voir [[Succès RetroAchievements]] |
 
 ### `intro`
 
@@ -34,6 +35,8 @@ Modifie-le avec le Bloc-notes. Un chemin prend des doubles barres obliques inver
 | `mode` | `"games"` | `"games"` montre la fenêtre pendant les jeux connus seulement et laisse l'écran au frontend le reste du temps, `"always"` la garde, noire en dehors des jeux |
 | `takeover` | `"known"` | `"known"` pour les jeux qui ont un fichier dans `games\`, `"all"` pour tous les jeux MAME avec la scène générique |
 | `style` | `"led"` | `"led"` des LED rondes, `"pixel"` des pixels carrés, `"hd"` la HD lisse |
+| `fight_stage` | `false` | `true` dessine un décor derrière les combats des jeux de combat, sur fond noir sinon (1.41). Voir [[Jeux de combat]] |
+| `fight_book` | `true` | sans le décor, le panneau sous le nom d'un joueur liste tous les coups de son combattant là où le jeu liste ses coups désespérés, `false` garde les seuls coups désespérés (1.41) |
 | `hd` | `"auto"` | la grille des LED virtuelles, `"auto"`, `1` (128 x 32), `2` ou `4` (plus fin) |
 | `launchbox` | `""` | le dossier de LaunchBox pour les Clear Logos, quand il n'est pas trouvé tout seul |
 | `coins` | `true` | `false` remet le simple INSERT COIN sur l'écran HD |

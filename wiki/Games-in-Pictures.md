@@ -1,4 +1,4 @@
-The 155 Neo Geo games on the HD marquee and, under it, on the 128 x 32 LED panel. Both are drawn by ArcadeDMD itself from a recorded game, with the game files of version 1.39. What each game shows is in [[Fighting Games]], [[Metal Slug]] and [[Neo Geo Games]].
+The 155 Neo Geo games on the HD marquee and, under it, on the 128 x 32 LED panel. Both are drawn by ArcadeDMD itself. The fighting games and the Metal Slug games are shown as version 1.41 draws them, from their demo (`tools/wiki_images.py`), the others from a recorded game with the game files of version 1.39. What each game shows is in [[Fighting Games]], [[Metal Slug]] and [[Neo Geo Games]].
 
 ## Neo Geo fighting games
 
