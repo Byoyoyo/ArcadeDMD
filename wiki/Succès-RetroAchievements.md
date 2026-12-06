@@ -1,5 +1,7 @@
 ArcadeDMD annonce sur le fronton les succès que tu débloques sur [RetroAchievements](https://retroachievements.org) pendant que tu joues. Nouveau en 1.41.
 
+![Un succès annoncé en travers du marquee HD, ses points et le nombre de succès du jeu débloqués](images/hd_achievement.jpg)
+
 ## Ce qui s'affiche
 
 Quand un succès est débloqué, un bandeau s'ouvre sur toute la largeur du marquee HD pendant six secondes, quelle que soit la scène. Il donne le nom du succès, ses points et le nombre de succès du jeu que tu as maintenant, et ce compteur gagne un cran. Pendant un combat le bandeau vient en haut, pour que les barres de vie restent en vue. Ailleurs il prend le milieu. La dalle LED affiche le nom sur une ligne.
@@ -10,6 +12,8 @@ Quand un succès est débloqué, un bandeau s'ouvre sur toute la largeur du marq
 2. Sur retroachievements.org, ouvre les réglages de ton compte et copie la **clé web API** de la section Keys.
 3. Dans la fenêtre d'ArcadeDMD, ouvre l'onglet **Succès**. Tape ton nom d'utilisateur, colle la clé, coche la case et clique sur **Essayer le compte**. Le site répond avec ton nom et tes points.
 4. Enregistre. ArcadeDMD repart avec le compte.
+
+![L'onglet Succès de la fenêtre, le compte et comment ça marche](images/window_achievements_fr.jpg)
 
 ArcadeDMD ne demande jamais ton mot de passe. La clé reste dans `config.json` sur ton PC. Elle n'est écrite ni dans le journal ni dans les enregistrements, et la fenêtre ne la renvoie jamais dans sa page. **Oublier la clé** la retire.
 
