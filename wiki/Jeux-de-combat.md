@@ -1,4 +1,4 @@
-Chacun des 57 jeux de combat Neo Geo a son propre fichier dans `games\`, variantes officielles comprises, et les 34 jeux de combat Capcom se battent dans leurs propres décors. The King of Fighters '98 a été réglé round après round sur une vraie borne, à partir de parties enregistrées, de même que '97 et 2002 dans la 1.33.1.
+Chacun des 57 jeux de combat Neo Geo a son propre fichier dans `games\`, variantes officielles comprises, et les 34 jeux de combat Capcom aussi. The King of Fighters '98 a été réglé round après round sur une vraie borne, à partir de parties enregistrées, de même que '97 et 2002 dans la 1.33.1.
 
 ![ROUND 1 et FIGHT ! dans The King of Fighters '98](images/kof98_round_start.gif)
 

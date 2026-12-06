@@ -1,4 +1,4 @@
-Each of the 57 Neo Geo fighting games has its own file in `games\`, official variants included, and the 34 Capcom fighting games fight on their own stages. The King of Fighters '98 was tuned round after round on a real cabinet, from recorded games, and so were '97 and 2002 in 1.33.1.
+Each of the 57 Neo Geo fighting games has its own file in `games\`, official variants included, and so have the 34 Capcom fighting games. The King of Fighters '98 was tuned round after round on a real cabinet, from recorded games, and so were '97 and 2002 in 1.33.1.
 
 ![ROUND 1 and FIGHT ! in The King of Fighters '98](images/kof98_round_start.gif)
 

@@ -1,5 +1,7 @@
 ArcadeDMD announces on the marquee the achievements you unlock on [RetroAchievements](https://retroachievements.org) while you play. New in 1.41.
 
+![An achievement announced across the HD marquee, its points and how many of the game's achievements are unlocked](images/hd_achievement.jpg)
+
 ## What it shows
 
 When an achievement is unlocked, a band opens across the whole HD marquee for six seconds, whatever the scene. It gives the name of the achievement, its points and how many of the game's achievements you now have, and that count gains a notch. In a fight the band comes at the top, so that the life bars stay in sight. Elsewhere it takes the middle. The LED panel shows the name on one line.
@@ -10,6 +12,8 @@ When an achievement is unlocked, a band opens across the whole HD marquee for si
 2. On retroachievements.org, open the settings of your account and copy the **web API key** from the Keys section.
 3. In the ArcadeDMD window, open the **Achievements** tab. Type your user name, paste the key, tick the box and press **Try the account**. The site answers with your name and your points.
 4. Save. ArcadeDMD starts again with the account.
+
+![The Achievements tab of the window, the account and how it works](images/window_achievements_en.jpg)
 
 ArcadeDMD never asks for your password. The key stays in `config.json` on your PC. It is written neither in the log nor in the recordings, and the window never sends it back to its page. **Forget the key** removes it.
 

@@ -1,4 +1,4 @@
-Les 155 jeux Neo Geo sur le marquee HD et, dessous, sur la dalle LED 128 x 32. Les deux sont dessinés par ArcadeDMD lui-même à partir d'une partie enregistrée, avec les fichiers de jeux de la version 1.39. Ce que montre chaque jeu est dans [[Jeux de combat]], [[Les Metal Slug]] et [[Jeux Neo Geo]].
+Les 155 jeux Neo Geo sur le marquee HD et, dessous, sur la dalle LED 128 x 32. Les deux sont dessinés par ArcadeDMD lui-même. Les jeux de combat et les Metal Slug sont montrés comme la version 1.41 les dessine, à partir de leur démo (`tools/wiki_images.py`), les autres à partir d'une partie enregistrée avec les fichiers de jeux de la version 1.39. Ce que montre chaque jeu est dans [[Jeux de combat]], [[Les Metal Slug]] et [[Jeux Neo Geo]].
 
 ## Jeux de combat Neo Geo
 

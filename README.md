@@ -9,7 +9,7 @@ Live score, lives, credits and game events from MAME and RetroArch games, shown 
 [What it does](#what-it-does) · [The games in pictures](#the-games-in-pictures) · [Quick start](#quick-start) · [The wiki](#the-wiki)
 
 ![The King of Fighters '98 on an HD marquee, King's ILLUSION DANCE](wiki/images/kof98_desperation_move.gif)
-![Metal Slug 3 on an HD marquee, BOSS DESTROYED and MISSION COMPLETE](wiki/images/metal_slug_3_mission_complete.gif)
+![Metal Slug 3 on an HD marquee, BOSS DESTROYED, then the score and the report of the mission](wiki/images/metal_slug_3_mission_complete.gif)
 ![On the author's cabinet, K.O., PERFECT and WINNER on the marquee and in the game](wiki/images/cabinet_kof98_perfect.gif)
 ![The coin screen of the fighting games on an HD marquee](wiki/images/coin_screen_hd.gif)
 ![The same games on a 128 x 32 LED panel](wiki/images/led_reel.gif)
@@ -17,10 +17,11 @@ Live score, lives, credits and game events from MAME and RetroArch games, shown 
 ## What it does
 
 - Reads the game memory live, with a MAME plugin or through RetroArch's network commands (FinalBurn Neo, Genesis Plus GX). Nothing in the game or the emulator is modified.
-- Ready-made scenes for Metal Slug 1 to 5 and X, the 57 Neo Geo fighting games, ninety-seven Neo Geo games done one by one and every other Neo Geo game by genre, every Capcom CPS1, CPS2 and CPS3 game (34 fighting games on their own stages and fifty games done one by one, from Final Fight to 1944), every Cave game (37 games, DoDonPachi, Dai-Ou-Jou, Ketsui, Espgaluda, Mushihime-sama, Deathsmiles, Akai Katana...), After Burner II, Sonic 1 and 2.
-- HD scenes with animated backgrounds that follow the game's stage or mission, and an effect for every event (hits, combos, K.O., weapons, bombs, coins...).
+- Ready-made scenes for Metal Slug 1 to 5 and X, the 57 Neo Geo fighting games, ninety-seven Neo Geo games done one by one and every other Neo Geo game by genre, every Capcom CPS1, CPS2 and CPS3 game (34 fighting games and fifty games done one by one, from Final Fight to 1944), every Cave game (37 games, DoDonPachi, Dai-Ou-Jou, Ketsui, Espgaluda, Mushihime-sama, Deathsmiles, Akai Katana...), After Burner II, Sonic 1 and 2.
+- HD scenes with animated backgrounds that follow the game's mission, and an effect for every event (hits, combos, K.O., weapons, bombs, coins...). The fights are drawn on black, where the names, the gauges and the moves read from afar, and a box of the window brings back the stages that follow the game's.
 - The game's logo when it starts (your LaunchBox Clear Logo, or the logo RetroBat's scraper downloaded). With nobody playing, the fighting games wait for a coin. Insert one and it drops into the slot, the credits roll, then PRESS START.
-- In the Neo Geo fighting games, each fighter's special moves show under the name and light up when done at the stick, and FIGHT ! comes with the game's own call.
+- In the Neo Geo fighting games, each fighter's special moves show under the name and light up when done at the stick, and FIGHT ! comes with the game's own call. In The King of Fighters '97, '98 and 2002 the panel under a player's name lists every move of his fighter, and his desperation moves come forward when one can come out.
+- An achievement unlocked on RetroAchievements is announced across the marquee and on the LED panel, with its points and how many are left in the game ([RetroAchievements](https://github.com/Byoyoyo/ArcadeDMD/wiki/RetroAchievements)).
 - A robot lets the Neo Geo games play by themselves in RetroArch and records them, so that every game file is checked against a real game (`robot.bat`). The cabinet's LEDs can follow the game through HyperHDR.
 - Everything is drawn by the program. Your own pictures can replace some drawings ([Your Own Pictures](https://github.com/Byoyoyo/ArcadeDMD/wiki/Your-Own-Pictures)).
 - A learning tool finds the missing addresses (score, credits...) from a few captures.
@@ -29,7 +30,7 @@ Live score, lives, credits and game events from MAME and RetroArch games, shown 
 
 ## The window
 
-ArcadeDMD runs near the clock. A click on its icon opens its window, with five tabs, Status, Screens, Emulators, Frontend and Log. See [Usage](https://github.com/Byoyoyo/ArcadeDMD/wiki/Usage).
+ArcadeDMD runs near the clock. A click on its icon opens its window, with seven tabs, Status, Screens, Emulators, Frontend, Achievements, Debug and Log. See [Usage](https://github.com/Byoyoyo/ArcadeDMD/wiki/Usage).
 
 ![ArcadeDMD's window, The King of Fighters '98 running, the marquee and the LED panel live](docs/images/window_status_en.jpg)
 
@@ -37,8 +38,8 @@ ArcadeDMD runs near the clock. A click on its icon opens its window, with five t
 
 Every game has a scene, but these were tuned on a real cabinet, round after round, with videos, photos, logs of the games and, since 1.33, one game recorded whole (the values read, the game's memory, its screenshots, see [Recording a Game](https://github.com/Byoyoyo/ArcadeDMD/wiki/Recording-a-Game)), until the marquee follows the game to the moment. The games finished in 1.33, checked frame by frame against a recorded game, are The King of Fighters '98, the six Neo Geo Metal Slug games, Windjammers and Puzzle Bobble 2.
 
-- **The King of Fighters '98.** Its nine stages drawn after the game's places, in a cartoon style, changing with the rounds as the game does, the select screen showing the picks. Under each player, his desperation moves with their commands, the arrows lighting up as the stick does them, RATÉ, DM ! and SDM !, the power gauge, the stocks and MAX as the game shows them. ROUND, FIGHT !, K.O., WIN, PERFECT, the next fighter entering, the team eliminated, and the matches won between two humans. See [Fighting Games](https://github.com/Byoyoyo/ArcadeDMD/wiki/Fighting-Games).
-- **Metal Slug 1 to 5 and X.** All six, each tuned on one game recorded whole (1.33). The soldier chosen (Marco, Tarma, Eri, Fio...) beside J1 / J2, his weapon and ammo, the laser as a held beam, the bombs and the grenade that blows up when the game's does, the vehicles of each player (the tank, the camel, the Slugnoid, the Slug Flyer, the Slug Mariner, the Slug Gunner...) with their energy and shells, the lives as the game writes them, the prisoners freed, the lives of every enemy on screen, the boss of mission 1 of each game with WARNING, its name and its life bar (Tetsuyuki, The Keesi II, Iron Nokana MKII, Huge Hermit, Brave Guerrier, Metal Rear), BOSS DESTROYED and MISSION COMPLETE at the game's moment, the backdrops of each mission, the credits with the coin dropping in. The bosses of the later missions are recognised by their life and named after the game's list, to confirm in play.
+- **The King of Fighters '98.** The select screen showing the picks. Under each player, every move of his fighter with its command, the arrows lighting up as the stick does them, the desperation moves coming forward when one can come out, RATÉ, DM ! and SDM !, the power gauge, the stocks and MAX as the game shows them. The fights on black, or on its nine stages drawn after the game's places and changing with the rounds as the game does. ROUND, FIGHT !, K.O., WIN, PERFECT, the next fighter entering, the team eliminated, and the matches won between two humans. See [Fighting Games](https://github.com/Byoyoyo/ArcadeDMD/wiki/Fighting-Games).
+- **Metal Slug 1 to 5 and X.** All six, each tuned on one game recorded whole (1.33). The soldier chosen (Marco, Tarma, Eri, Fio...) beside J1 / J2, his weapon and ammo, the laser as a held beam, the bombs and the grenade that blows up when the game's does, the vehicles of each player (the tank, the camel, the Slugnoid, the Slug Flyer, the Slug Mariner, the Slug Gunner...) with their energy and shells, the lives as the game writes them, the prisoners freed, the lives of every enemy on screen, the boss of mission 1 of each game with WARNING, its name and its life bar (Tetsuyuki, The Keesi II, Iron Nokana MKII, Huge Hermit, Brave Guerrier, Metal Rear), BOSS DESTROYED and MISSION COMPLETE at the game's moment, the end of a mission told in two screens (the score minute by minute, then the report and its rank), the backdrops of each mission, the credits with the coin dropping in. The bosses of the later missions are recognised by their life and named after the game's list, to confirm in play.
 - **Windjammers.** The game's court as a live map, the disc and the two players where the game puts them, read at every frame, the lobs, a super charging in a ring of flames then SUPER ! with the shot's name, the goals pushing the whole image into the wall, the sets and the match, the players named as in the game, the coins counted even when pressed very fast.
 - **Puzzle Bobble and Puzzle Bobble 2.** Both scores, the bubble in the launcher and the next one in their colours, the arrow turning as the game's, each bubble shot leaving in its direction, the round, the VS matches and the rounds won.
 - **DoDonPachi.** The score with the continues, the hit counter, the ship and its type, six stages drawn after the maps of the game, and the boss of each stage with its life read in the game, falling when it runs out.
@@ -48,7 +49,7 @@ The other games read the addresses of the cheat databases and of RetroAchievemen
 
 ## The games in pictures
 
-The 155 Neo Geo games below, each on the HD marquee and, under it, on the 128 x 32 LED panel. Both are drawn by ArcadeDMD itself from a recorded game, with the game files of this version. Each family can be folded.
+The 155 Neo Geo games below, each on the HD marquee and, under it, on the 128 x 32 LED panel. Both are drawn by ArcadeDMD itself. The fighting games and the Metal Slug games are shown as version 1.41 draws them, the others with the game files of version 1.39. Each family can be folded.
 
 <details open>
 <summary><b>Neo Geo fighting games</b> (54)</summary>
@@ -715,7 +716,7 @@ The 155 Neo Geo games below, each on the HD marquee and, under it, on the 128 x 
 
 These scenes are drawn with simulated values, their games have not been recorded yet.
 
-![Four Capcom fighting games on their stages](docs/images/hd_capcom_stages.jpg)
+![Four Capcom fighting games on their stages, as the Screens tab can ask for](docs/images/hd_capcom_stages.jpg)
 
 ![Capcom beat'em ups](docs/images/hd_cps_beat_1.jpg)
 
