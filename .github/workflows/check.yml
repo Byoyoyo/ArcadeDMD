@@ -52,6 +52,11 @@ jobs:
           SDL_VIDEODRIVER: dummy
         run: python tools/achievements_check.py
 
+      - name: The book of moves holds for every fighter and comes on the HD screen
+        env:
+          SDL_VIDEODRIVER: dummy
+        run: python tools/book_check.py
+
       - name: The recorded fights announce what is expected
         env:
           SDL_VIDEODRIVER: dummy
@@ -60,4 +65,10 @@ jobs:
       - name: Every HD scene plays a made-up game, one player then two
         env:
           SDL_VIDEODRIVER: dummy
+        run: python tools/scenes_check.py
+
+      - name: The same with a stage behind the fights
+        env:
+          SDL_VIDEODRIVER: dummy
+          ARCADEDMD_FIGHT_STAGE: "1"
         run: python tools/scenes_check.py

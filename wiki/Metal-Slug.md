@@ -1,6 +1,6 @@
 Metal Slug 1 to 5 and X each have a scene of their own, each tuned on one game recorded whole on a real cabinet. With RetroArch (FinalBurn Neo core) or MAME.
 
-![Metal Slug 3, BOSS DESTROYED and MISSION COMPLETE](images/metal_slug_3_mission_complete.gif)
+![Metal Slug 3, BOSS DESTROYED, then the score and the report of the mission](images/metal_slug_3_mission_complete.gif)
 
 ## On the HD screen
 

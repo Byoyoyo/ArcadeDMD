@@ -702,31 +702,40 @@ def draw_panel(hd, screen, moves, side, vals, game, name, x0, x1, y0, now, lost,
     avail = bool(rows) and (moves.available(side, vals, health) or moves.showing(side, now))
     pfull = full_pow(game)
     maxed = sd.max_on is not None or (extra and (pow_ or 0) >= pfull)
-    n = len(rows) if avail else 0
+    tall = bool(getattr(hd, "tall", False)) and bool(rows)        # without the stage (1.41): the gauge on its line, the
+    n = len(rows) if avail or tall else 0                         # moves under it all the time, pale until one can come out
     gap = S(34) if n <= 2 else S(27)
     r = S(15) if n <= 2 else S(12)
-    h = panel_height(hd, n)
+    down = S(36) if tall else 0
+    book = getattr(hd, "book", None) if tall else None            # the book of moves (hd_book): the badge, the gauge and
+    h = book["h"] if book else panel_height(hd, n) + down         # the inputs alone, on the top edge of a panel of its height
     red = extra and health is not None and 0 < health <= RED_HEALTH  # Extra: the life flashing red / la vie en rouge
     edge = GOLD if maxed else (230, 60, 40) if red else (120, 90, 40)
     screen.blit(_plate(moves, hd, int(x1 - x0), int(h), edge, S(18)), (int(x0), int(y0)))
     fixed = stock_max(game)
     slots = stock_slots(stock, lost, extra, fixed)
     word, bcol, ink = badge(stock, None if fixed else slots, extra, maxed, red)   # '97 says no MAX at three stocks
+    chip = 0
     if word:
         t = hd.text(word, "black", S(20), ink, glow=0)
         bw, bh = int(t["w"] + S(20)), S(26)
         b = _plate(moves, hd, bw, bh, bcol, bh // 2, fill=(*bcol, 255))
         screen.blit(b, (int(x0 + S(14)), int(y0 - bh / 2)))
         hd.put(screen, t, x0 + S(14) + bw / 2, y0, "center", "middle")
+        chip = bw + S(8)
     # the gauge as the game shows it: the bar, then a square per stock / la jauge comme dans le jeu
-    gy = y0 + S(38) if n else y0 + S(33)
+    gy = y0 + S(38) if n and not tall else y0 + S(33)
+    if book:
+        gy = y0 + S(2)
     fill = max(0.0, min(1.0, (pow_ or 0) / pfull))
     mv = _n(vals.get("_maxv" + suf))
     if maxed and not extra and mv is not None:                    # MAX: its timer in the bar, as the game shows it
         fill = max(0.0, min(1.0, mv / maxv_full(game)))           # le MAX : son chrono dans la barre, comme le jeu
     gbw, gbh = (S(150) if extra and not n else S(72)), S(18)    # Extra has no squares: a longer bar / une barre plus longue
     q = S(22)
-    gx = x0 + S(18)
+    gx = x0 + S(18) + (chip if book else 0)
+    if book:                                                      # on the edge: its own dark ground / son fond sombre
+        pg.draw.rect(screen, (6, 8, 18), (gx - S(6), gy - S(15), gbw + S(12) + slots * (q + S(5)), S(30)), border_radius=S(6))
     pg.draw.rect(screen, (24, 26, 40), (gx, gy - gbh / 2, gbw, gbh), border_radius=S(3))
     fw = int(gbw * fill)
     if fw > 0:
@@ -760,16 +769,23 @@ def draw_panel(hd, screen, moves, side, vals, game, name, x0, x1, y0, now, lost,
             gauge_end = x
         draw_inputs(hd, screen, moves, sd, names, gauge_end + S(26), x1 - S(16), gy, now)
         return h
+    if tall:                                                      # the inputs pressed, beside the gauge / à côté de la jauge
+        draw_inputs(hd, screen, moves, sd, names, gauge_end + S(26), x1 - S(16), gy, now)
+    if book is not None:
+        book.update(rows=rows, avail=avail, maxed=maxed, names=names, sd=sd)
+        return h
     lines = []
     for k, (nm, cmd, btn) in enumerate(rows):
         states, tag, tcol, mir = moves.row_states(side, k, len(cmd), now)
+        if tall and not avail:                                    # none can come out now: listed, nothing lit / rien d'allumé
+            states, tag = ["dim"] * len(cmd), None
         steps = [MIRROR[c] for c in cmd] if mir else list(cmd)    # P2 on the right faces left / P2 regarde à gauche
         btns = [b for b in CLASS.get(btn, btn) if b in BTN_COL]
         lines.append((nm, steps, states, tag, tcol, btns))
     # the commands from where the mockup has them, the arrows smaller when a long one would leave no room for its word
     # les commandes là où la maquette les met, les flèches plus petites quand une longue ne laisserait pas de place
     tagw = max(hd.text_width(w, "black", S(21)) for w in ("RATÉ", "DM !", "SDM !")) + S(8)
-    cx0 = x0 + S(352)
+    cx0 = x0 + S(200 if tall else 352)
 
     def width(r, sp):
         return max(len(st) * (2 * r + sp) + r * 1.6 + S(6) + len(bt) * (2 * r + sp) for _, st, _, _, _, bt in lines)
@@ -782,12 +798,12 @@ def draw_panel(hd, screen, moves, side, vals, game, name, x0, x1, y0, now, lost,
             r -= 1
     slot, plus = 2 * r + sp, r * 1.6 + S(6)
     # the names in one size, between the gauge and the commands / les noms d'une même taille, entre la jauge et les commandes
-    room = cx0 - S(12) - (gauge_end + S(10))
+    room = cx0 - S(12) - (x0 + S(16) if tall else gauge_end + S(10))
     nsize = min([hd.fit_size(nm, "xbold", S(17), room, S(11)) for nm, *_ in lines if nm] or [S(17)])
     for k, (nm, steps, states, tag, tcol, btns) in enumerate(lines):
-        y = y0 + S(28) + k * gap
+        y = y0 + S(28) + down + k * gap
         lit = tag is not None or any(st == "ok" for st in states)
-        ncol = (GOLD if maxed else CREAM) if lit else GREY
+        ncol = (GOLD if maxed else CREAM) if lit or (tall and avail) else GREY
         if nm:
             hd.put(screen, hd.text(nm, "xbold", nsize, ncol, glow=0), cx0 - S(12), y, "right", "middle")
         x = cx0
