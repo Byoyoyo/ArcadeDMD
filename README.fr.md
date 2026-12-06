@@ -21,7 +21,7 @@ Score, vies, crédits et événements des jeux MAME et RetroArch en direct sur l
 - Scènes HD avec des décors animés qui suivent la mission du jeu, et un effet pour chaque événement (coups, combos, K.O., armes, bombes, pièces...). Les combats sont dessinés sur fond noir, où les noms, les jauges et les coups se lisent de loin, et une case de la fenêtre remet les décors qui suivent ceux du jeu.
 - Le logo du jeu au lancement (ton Clear Logo LaunchBox, ou le logo téléchargé par le scraper de RetroBat). Quand personne ne joue, les jeux de combat attendent une pièce. Mets-en une, elle tombe dans la fente, les crédits roulent, puis PRESS START.
 - Dans les jeux de combat Neo Geo, les coups spéciaux de chaque combattant s'affichent sous son nom et s'allument quand ils sont faits au stick, et FIGHT ! arrive avec l'annonce du jeu. Dans The King of Fighters '97, '98 et 2002 le panneau sous le nom d'un joueur liste tous les coups de son combattant, et ses coups désespérés passent devant quand l'un d'eux peut sortir.
-- Un succès débloqué sur RetroAchievements est annoncé en travers du marquee et sur la dalle LED, avec ses points et ce qu'il reste à débloquer dans le jeu ([Succès RetroAchievements](https://github.com/Byoyoyo/ArcadeDMD/wiki/Succès-RetroAchievements)).
+- Un succès débloqué sur RetroAchievements est annoncé en travers du marquee et sur la dalle LED, avec ses points et ce qu'il reste à débloquer dans le jeu ([Succès RetroAchievements](https://github.com/Byoyoyo/ArcadeDMD/wiki/Succ%C3%A8s-RetroAchievements)).
 - Un robot fait jouer les jeux Neo Geo tout seuls dans RetroArch et les enregistre, pour que chaque fichier de jeu soit vérifié contre une vraie partie (`robot.bat`). Les LED de la borne peuvent suivre le jeu par HyperHDR.
 - Tout est dessiné par le programme. Tes propres images peuvent remplacer certains dessins ([Tes propres images](https://github.com/Byoyoyo/ArcadeDMD/wiki/Tes-propres-images)).
 - Un outil d'apprentissage trouve les adresses manquantes (score, crédits...) à partir de quelques captures.
@@ -769,6 +769,7 @@ Chaque étape en détail est dans [Installer ArcadeDMD](https://github.com/Byoyo
 | [OBS et DOFLinx](https://github.com/Byoyoyo/ArcadeDMD/wiki/OBS-et-DOFLinx) | [OBS and DOFLinx](https://github.com/Byoyoyo/ArcadeDMD/wiki/OBS-and-DOFLinx) |
 | [Avec MAME](https://github.com/Byoyoyo/ArcadeDMD/wiki/Avec-MAME) | [MAME](https://github.com/Byoyoyo/ArcadeDMD/wiki/MAME) |
 | [Avec RetroArch](https://github.com/Byoyoyo/ArcadeDMD/wiki/Avec-RetroArch) | [RetroArch](https://github.com/Byoyoyo/ArcadeDMD/wiki/RetroArch) |
+| [Succès RetroAchievements](https://github.com/Byoyoyo/ArcadeDMD/wiki/Succ%C3%A8s-RetroAchievements) | [RetroAchievements](https://github.com/Byoyoyo/ArcadeDMD/wiki/RetroAchievements) |
 | [Jeux de combat](https://github.com/Byoyoyo/ArcadeDMD/wiki/Jeux-de-combat) | [Fighting Games](https://github.com/Byoyoyo/ArcadeDMD/wiki/Fighting-Games) |
 | [Les Metal Slug](https://github.com/Byoyoyo/ArcadeDMD/wiki/Les-Metal-Slug) | [Metal Slug](https://github.com/Byoyoyo/ArcadeDMD/wiki/Metal-Slug) |
 | [Jeux Neo Geo](https://github.com/Byoyoyo/ArcadeDMD/wiki/Jeux-Neo-Geo) | [Neo Geo Games](https://github.com/Byoyoyo/ArcadeDMD/wiki/Neo-Geo-Games) |
