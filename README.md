@@ -769,6 +769,7 @@ Every step in detail is in [Installation](https://github.com/Byoyoyo/ArcadeDMD/w
 | [OBS and DOFLinx](https://github.com/Byoyoyo/ArcadeDMD/wiki/OBS-and-DOFLinx) | [OBS et DOFLinx](https://github.com/Byoyoyo/ArcadeDMD/wiki/OBS-et-DOFLinx) |
 | [MAME](https://github.com/Byoyoyo/ArcadeDMD/wiki/MAME) | [Avec MAME](https://github.com/Byoyoyo/ArcadeDMD/wiki/Avec-MAME) |
 | [RetroArch](https://github.com/Byoyoyo/ArcadeDMD/wiki/RetroArch) | [Avec RetroArch](https://github.com/Byoyoyo/ArcadeDMD/wiki/Avec-RetroArch) |
+| [RetroAchievements](https://github.com/Byoyoyo/ArcadeDMD/wiki/RetroAchievements) | [Succès RetroAchievements](https://github.com/Byoyoyo/ArcadeDMD/wiki/Succ%C3%A8s-RetroAchievements) |
 | [Fighting Games](https://github.com/Byoyoyo/ArcadeDMD/wiki/Fighting-Games) | [Jeux de combat](https://github.com/Byoyoyo/ArcadeDMD/wiki/Jeux-de-combat) |
 | [Metal Slug](https://github.com/Byoyoyo/ArcadeDMD/wiki/Metal-Slug) | [Les Metal Slug](https://github.com/Byoyoyo/ArcadeDMD/wiki/Les-Metal-Slug) |
 | [Neo Geo Games](https://github.com/Byoyoyo/ArcadeDMD/wiki/Neo-Geo-Games) | [Jeux Neo Geo](https://github.com/Byoyoyo/ArcadeDMD/wiki/Jeux-Neo-Geo) |
