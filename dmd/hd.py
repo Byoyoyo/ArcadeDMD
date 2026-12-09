@@ -92,6 +92,12 @@ MSLUG_WEAPONS = {0: ("PISTOLET", "HANDGUN"), 1: ("FUSIL À POMPE", "SHOTGUN"), 2
                  3: ("LANCE-ROQUETTES", "ROCKET LAUNCHER"), 4: ("MITRAILLETTE", "MACHINE GUN")}
 
 
+
+def _where(e):
+    """Where an error came from, the last four places. / L'endroit d'une erreur, les quatre derniers appels."""
+    import traceback
+    return " < ".join(f"{os.path.basename(f.filename)}:{f.lineno}" for f in traceback.extract_tb(e.__traceback__)[::-1][:4])
+
 def _num(v):
     if isinstance(v, bool):
         return None
@@ -941,39 +947,67 @@ class HDRenderer:
         self.plain_jobs = []
         self.compact_sides = []
         target = self.fight.begin(body, now)
-        kind = self.draw_fight(target, eng, vals, logo, now, part="body")
+        try:
+            kind = self.draw_fight(target, eng, vals, logo, now, part="body")
+        except Exception as e:
+            if not self.fight_compact or os.environ.get("ARCADEDMD_STRICT") == "1":
+                raise
+            self.fight_compact = False                        # the screen of 1.41 tried instead / celui de la 1.41
+            self.log(tr(f"écran de combat serré : {e!r} ({_where(e)}), écran de la 1.41 à la place",
+                        f"tighter fight screen: {e!r} ({_where(e)}), the 1.41 screen instead"))
+            self.plain_jobs, self.compact_sides = [], []
+            target = self.fight.begin(body, now)
+            kind = self.draw_fight(target, eng, vals, logo, now, part="body")
         if kind is None and self.fight_compact and self.compact_sides:   # trial: the effects on a layer of their own
-            if self.fx_layer is None or self.fx_layer.get_size() != screen.get_size():
-                self.fx_layer = pg.Surface(screen.get_size(), pg.SRCALPHA)
-            self.fx_layer.fill((0, 0, 0, 0))
-            if self.dm_layer is None or self.dm_layer.get_size() != screen.get_size():
-                self.dm_layer = pg.Surface(screen.get_size(), pg.SRCALPHA)
-                self.dm_drawn = True
-            if self.dm_drawn:                                     # cleared only once something was drawn on it
-                self.dm_layer.fill((0, 0, 0, 0))                  # / effacé seulement après un dessin
-            dmo = self.fight.dm                                   # a DM under way or just over / un DM en cours ou fini
-            self.dm_drawn = (any(now < dmo.end(d) + 2.0 for d in dmo.on.values())
-                             or any(now - h[0] < 2.0 for h in getattr(dmo, "hits", {}).values()))
-            self.fight.front(self.fx_layer, now, self.dm_layer)
-            screen.fill((0, 0, 0))
             try:
+                if self.fx_layer is None or self.fx_layer.get_size() != screen.get_size():
+                    self.fx_layer = pg.Surface(screen.get_size(), pg.SRCALPHA)
+                self.fx_layer.fill((0, 0, 0, 0))
+                if self.dm_layer is None or self.dm_layer.get_size() != screen.get_size():
+                    self.dm_layer = pg.Surface(screen.get_size(), pg.SRCALPHA)
+                    self.dm_drawn = True
+                if self.dm_drawn:                                 # cleared only once something was drawn on it
+                    self.dm_layer.fill((0, 0, 0, 0))              # / effacé seulement après un dessin
+                dmo = self.fight.dm                               # a DM under way or just over / un DM en cours ou fini
+                self.dm_drawn = (any(now < dmo.end(d) + 2.0 for d in dmo.on.values())
+                                 or any(now - h[0] < 2.0 for h in getattr(dmo, "hits", {}).values()))
+                self.fight.front(self.fx_layer, now, self.dm_layer)
+                screen.fill((0, 0, 0))
                 self._fight_compact(screen, target, now)
                 return
             except Exception as e:                            # never the whole screen lost for it: the fight screen
-                self.fight_compact = False                    # of 1.41 until the program starts again, and the log
-                import traceback                              # says where / jamais tout l'écran perdu pour ça : l'écran
-                at = " < ".join(f"{os.path.basename(f.filename)}:{f.lineno}"   # de la 1.41 jusqu'au prochain lancement
-                                for f in traceback.extract_tb(e.__traceback__)[::-1][:4])
-                self.log(tr(f"écran de combat serré : {e!r} ({at}), écran de la 1.41 à la place",
-                            f"tighter fight screen: {e!r} ({at}), the 1.41 screen instead"))
+                if os.environ.get("ARCADEDMD_STRICT") == "1":  # of 1.41 until the program starts again, and the log
+                    raise                                     # says where / jamais tout l'écran perdu pour ça : l'écran
+                self.fight_compact = False                    # de la 1.41 jusqu'au prochain lancement
+                self.log(tr(f"écran de combat serré : {e!r} ({_where(e)}), écran de la 1.41 à la place",
+                            f"tighter fight screen: {e!r} ({_where(e)}), the 1.41 screen instead"))
+                self.plain_buf.fill((0, 0, 0))                # the picture drawn again / l'image redessinée
+                self.plain_jobs = []
+                target = self.fight.begin(body, now)
+                kind = self.draw_fight(target, eng, vals, logo, now, part="body")
         self.fight.end(body, target, now)
         screen.fill((0, 0, 0))
         if kind is not None:                                  # nobody plays, or no list of moves: as it is / tel quel
             screen.blit(body, (0, 0))
             return
         screen.blit(body, (0, -self.S(self.PLAIN_UP)))
+        self._run_jobs(screen)
+
+    def _run_jobs(self, screen):
+        """The panels of moves, each on its own: one that fails is left out and the log says where, the rest of the
+        screen stays. / Les panneaux de coups, chacun à part : celui qui plante est laissé de côté, le journal dit où."""
         for job in self.plain_jobs:
-            job(screen)
+            try:
+                job(screen)
+            except Exception as e:
+                if os.environ.get("ARCADEDMD_STRICT") == "1":
+                    raise
+                said = self.__dict__.setdefault("jobs_said", set())
+                msg = f"{e!r} ({_where(e)})"
+                if msg not in said:
+                    said.add(msg)
+                    self.log(tr(f"écran de combat : un panneau de coups laissé de côté, {msg}",
+                                f"fight screen: a panel of moves left out, {msg}"))
 
     COMPACT_GAP = 128              # trial: the books reach this close to the middle / les carnets jusque-là du milieu
     COMPACT_EDGE = 12              # and this close to the sides / et jusque-là des bords
@@ -1080,8 +1114,7 @@ class HDRenderer:
                 screen.blit(self.dm_layer, (0, max(S(52) - S(150), S(2) - box.y)))
         self.inputs_strip = True
         try:
-            for job in self.plain_jobs:
-                job(screen)
+            self._run_jobs(screen)
         finally:
             self.inputs_strip = False
         y = S(140) + nh + S(14)                                   # the buttons pressed, under each player's name

@@ -11,9 +11,9 @@ RATÉ quand le jeu répond. Coupé sauf avec ARCADEDMD_FIGHT_PAD=1.
 """
 import math
 
-from .hd_moves import BTN_COL, GOLD, CREAM, GREY, VEC, SHOW
+from .hd_moves import BTN_COL, GOLD, CREAM, GREY, MIRROR, VEC, SHOW
 from .hd_specials import fighter_rows
-from .hd_stick import progress, steps_of
+from .hd_stick import _assign, groups_of, motion, steps_of
 
 IDLE = 2.5          # the panel dims that long after the last input / le panneau s'assombrit après ce temps sans touche
 ORDER = "ABCD"
@@ -25,25 +25,68 @@ def _mix(a, b, k):
     return tuple(int(x + (y - x) * k) for x, y in zip(a, b))
 
 
-def doing(moves, sd, game, name, now):
-    """The move the player is doing now and its colour, or (None, None).
-    / Le coup que le joueur est en train de faire et sa couleur."""
+DONE = 1.2          # the name of a special move just done stays that long / le nom d'un coup spécial fait reste ce temps
+
+
+def _special(sd, game, name, side, now):
+    """The special move the last button pressed ended: its motion done just before, the button one of its own. Tried
+    facing the usual way first (P1 right, P2 left), then the other. (when it was first seen here, name) or None: the
+    times of the inputs run on the clock of the input history, not this one.
+    / Le coup spécial que le dernier bouton a fini : son geste fait juste avant, le bouton un des siens."""
+    p = sd.press
+    if p is None or not isinstance(name, str):
+        return None
+    kept = sd.__dict__.get("pad_hit")
+    if kept is not None and kept[0] == p[0]:
+        return kept[1] and (kept[2], kept[1])
+    t, new = p[0], set(p[1])
+    found = None
+    for mirrored in ((side == "p2"), (side != "p2")):
+        best = None
+        for row in fighter_rows(game, name)[0]:
+            hold = row.get("hold") or []
+            if hold and hold != [0]:
+                continue
+            steps = steps_of(row)
+            if len(steps) < 2:
+                continue
+            groups = groups_of(row)
+            if not groups or _assign(groups, new) is None:
+                continue
+            if mirrored:
+                steps = [MIRROR[c] for c in steps]
+            if motion(steps, sd.dirs, t, hold == [0]) is None:
+                continue
+            score = (len(steps), len(groups))
+            if best is None or score > best[0]:
+                best = (score, row)
+        if best is not None:
+            found = str(best[1].get("name", ""))
+            break
+    sd.pad_hit = (t, found, now)
+    return found and (now, found)
+
+
+def doing(moves, sd, game, name, now, side="p1"):
+    """The move the player is doing or has just done, and its colour, or (None, None): what the game answered first
+    (DM !, RATÉ), then a desperation move whose whole motion was done, then the special move the last button ended,
+    then a desperation move under way, four steps done at least (three are often a special move's whole motion).
+    / Le coup que le joueur fait ou vient de faire : la réponse du jeu, un coup désespéré au geste complet, le coup
+    spécial que le dernier bouton a fini, un coup désespéré en cours, quatre étapes faites au moins."""
     rows = moves.rows(game, name) if moves is not None else []
     r = sd.result
     if r is not None and now - r[0] < SHOW and 0 <= r[1] < len(rows):     # DM !, SDM !, RATÉ
         return f"{rows[r[1]][0]}  {r[2]}", r[3]
-    for got in (sd.attempt and sd.attempt[1:3], sd.live and sd.live[0:2]):   # a desperation move under way first
-        if got and 0 <= got[0] < len(rows) and sum(1 for s in got[1] if s == "ok") >= 3:
-            return rows[got[0]][0], GOLD
-    best, most = None, 2                                          # then a special move, three steps done at least
-    for row in fighter_rows(game, name)[0] if isinstance(name, str) else []:
-        steps = steps_of(row)
-        if row.get("hold") or len(steps) < 2:
-            continue
-        n = progress(steps, sd.dirs, now)
-        if n > most or (n == most and best is not None and n == len(steps)):
-            best, most = row, n
-    return (str(best.get("name", "")), GOLD) if best else (None, None)
+    a = sd.attempt
+    if a is not None and now - a[0] < SHOW and a[3] and 0 <= a[1] < len(rows):
+        return rows[a[1]][0], GOLD
+    hit = _special(sd, game, name, side, now)
+    if hit is not None and 0 <= now - hit[0] < DONE:
+        return hit[1], GOLD
+    got = sd.live
+    if got and 0 <= got[0] < len(rows) and sum(1 for st in got[1] if st == "ok") >= 4:
+        return rows[got[0]][0], GOLD
+    return None, None
 
 
 def draw_pad(hd, screen, moves, side, game, name, x0, x1, y0, y1, now, small=False):
@@ -58,7 +101,7 @@ def draw_pad(hd, screen, moves, side, game, name, x0, x1, y0, y1, now, small=Fal
     d = sd.dirs[-1][1] if sd.dirs else 5
     held = set(sd.prev_btn or ())
     w, h = x1 - x0, y1 - y0
-    title, tcol = doing(moves, sd, game, name, now)
+    title, tcol = doing(moves, sd, game, name, now, side)
     top = y0
     if not small:                                                 # the move in progress over the panel / le coup en cours
         tsize = S(26)
