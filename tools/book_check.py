@@ -206,6 +206,30 @@ def check_gauge():
         hd.draw_specials, hd.HDRenderer.draw_super = real_panel, real_gauge
 
 
+def check_pad():
+    """The stick panel of a player alone, over every answer of the game: DM !, RATÉ, and a desperation move whose whole
+    motion was done that the game took nothing for, with neither word nor colour (it took the HD screen down in
+    1.41 test 5). / La manette sur chaque réponse du jeu, dont un coup désespéré complet sans mot ni couleur."""
+    import pygame
+    from dmd import hd_pad
+    from dmd.hd import HDRenderer
+    from dmd.hd_moves import Moves
+    pygame.init()
+    pygame.display.set_mode((1, 1))
+    hd = HDRenderer(pygame, (W, H), ROOT, {"logos": False}, lambda *a: None, logos=None)
+    for key, g in games():
+        moves = Moves(hd)
+        sd = moves.sides["p1"]
+        for name in [n for n, v in g["moves"].items() if isinstance(v, list)][:3]:
+            for res in ((1.0, 0, None, None, [], False), (1.0, 0, "RATÉ", (255, 70, 60), [], False),
+                        (1.0, 0, "DM !", (255, 214, 120), [], False)):
+                sd.result = res
+                title, col = hd_pad.doing(moves, sd, g, name, 1.5, "p1")
+                assert title and col is not None, f"{key} {name}: {res[2]} named with a colour"
+                hd_pad.draw_pad(hd, pygame.Surface((W, H)), moves, "p1", g, name, 834, 1086, 330, 455, 1.5)
+    pygame.quit()
+
+
 def check_window():
     with tempfile.TemporaryDirectory() as tmp:
         routes = gui_setup.Setup(tmp, lambda *_: None).routes()
@@ -225,6 +249,8 @@ def main():
     print("ok  screen")
     check_gauge()
     print("ok  gauge")
+    check_pad()
+    print("ok  pad")
     check_window()
     print("ok  window")
     return 0

@@ -75,8 +75,10 @@ def doing(moves, sd, game, name, now, side="p1"):
     spécial que le dernier bouton a fini, un coup désespéré en cours, quatre étapes faites au moins."""
     rows = moves.rows(game, name) if moves is not None else []
     r = sd.result
-    if r is not None and now - r[0] < SHOW and 0 <= r[1] < len(rows):     # DM !, SDM !, RATÉ
-        return f"{rows[r[1]][0]}  {r[2]}", r[3]
+    if r is not None and now - r[0] < SHOW and 0 <= r[1] < len(rows):     # DM !, SDM !, RATÉ, or no word (its whole
+        if r[2]:                                                  # motion done, the game took nothing: neither word
+            return f"{rows[r[1]][0]}  {r[2]}", r[3] or GOLD       # nor colour, 1.41 test 5) / ou sans mot ni couleur
+        return rows[r[1]][0], GOLD
     a = sd.attempt
     if a is not None and now - a[0] < SHOW and a[3] and 0 <= a[1] < len(rows):
         return rows[a[1]][0], GOLD
