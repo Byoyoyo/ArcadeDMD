@@ -25,6 +25,11 @@ def _mix(a, b, k):
     return tuple(int(x + (y - x) * k) for x, y in zip(a, b))
 
 
+# The name of the move over the stick, off since 1.41 test 7: read from the stick alone, it named moves the player had
+# not done. The book lights the special moves as the stick does them, the desperation moves have their big name.
+# / Le nom du coup au-dessus du stick, coupé : lu du seul stick, il nommait des coups pas faits. Le carnet allume les
+# coups spéciaux, les coups désespérés ont leur grand nom.
+TITLE = False
 DONE = 1.2          # the name of a special move just done stays that long / le nom d'un coup spécial fait reste ce temps
 
 
@@ -103,9 +108,9 @@ def draw_pad(hd, screen, moves, side, game, name, x0, x1, y0, y1, now, small=Fal
     d = sd.dirs[-1][1] if sd.dirs else 5
     held = set(sd.prev_btn or ())
     w, h = x1 - x0, y1 - y0
-    title, tcol = doing(moves, sd, game, name, now, side)
     top = y0
-    if not small:                                                 # the move in progress over the panel / le coup en cours
+    if not small and TITLE:                                       # the move in progress over the panel / le coup en cours
+        title, tcol = doing(moves, sd, game, name, now, side)
         tsize = S(26)
         if title:
             size = hd.fit_size(title, "xbold", tsize, int(w - S(10)), S(14))

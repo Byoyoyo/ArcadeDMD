@@ -188,6 +188,7 @@ class HDRenderer:
         self.plain_buf = None
         self.plain_jobs = []
         self.compact_sides, self.compact_game, self.compact_names, self.compact_wins = [], {}, {}, False
+        self.compact_on = False
         self.intro_serial = 0         # game logo when a game starts (the engine counts the starts)
         self.intro_t0 = None
         self.intro_len = 2.6
@@ -945,7 +946,7 @@ class HDRenderer:
             self.plain_buf = pg.Surface(screen.get_size()).convert()
         body = self.plain_buf
         self.plain_jobs = []
-        self.compact_sides = []
+        self.compact_sides, self.compact_on = [], False
         target = self.fight.begin(body, now)
         try:
             kind = self.draw_fight(target, eng, vals, logo, now, part="body")
@@ -958,7 +959,7 @@ class HDRenderer:
             self.plain_jobs, self.compact_sides = [], []
             target = self.fight.begin(body, now)
             kind = self.draw_fight(target, eng, vals, logo, now, part="body")
-        if kind is None and self.fight_compact and self.compact_sides:   # trial: the effects on a layer of their own
+        if kind is None and self.fight_compact and self.compact_on:  # trial: the effects on a layer of their own
             try:
                 if self.fx_layer is None or self.fx_layer.get_size() != screen.get_size():
                     self.fx_layer = pg.Surface(screen.get_size(), pg.SRCALPHA)
@@ -1107,11 +1108,6 @@ class HDRenderer:
             self.plain_jobs.append(lambda scr, s1=s1, y=low: draw_pad(self, scr, self.fight.moves, s1, self.compact_game,
                                                                      self.compact_names.get(s1), cx - S(126), cx + S(126),
                                                                      y + S(8), self.H - S(self.COMPACT_FOOT), now))
-        screen.blit(self.fx_layer, (0, S(52) - S(150)))           # the effects, moved up with the bars / avec les barres
-        if self.dm_drawn:                                         # the name of a DM, moved up as much but whole
-            box = self.dm_layer.get_bounding_rect(min_alpha=8)   # / le nom d'un DM, remonté pareil mais entier
-            if box.height:
-                screen.blit(self.dm_layer, (0, max(S(52) - S(150), S(2) - box.y)))
         self.inputs_strip = True
         try:
             self._run_jobs(screen)
@@ -1127,6 +1123,13 @@ class HDRenderer:
             screen.set_clip((xa - S(10), y - S(26), xb - xa + S(20), S(52)))   # the slide stays in its line
             draw_inputs(self, screen, self.fight.moves, sd, names_b, xa, xb, y, now, r=S(16))
             screen.set_clip(clip)
+        # the effects, the banners and the name of a DM in front of the books, as over the stage (1.41 test 7)
+        # / les effets, les bandeaux et le nom d'un DM devant les carnets, comme sur le décor
+        screen.blit(self.fx_layer, (0, S(52) - S(150)))           # moved up with the bars / remontés avec les barres
+        if self.dm_drawn:                                         # the name of a DM, moved up as much but whole
+            box = self.dm_layer.get_bounding_rect(min_alpha=8)   # / le nom d'un DM, remonté pareil mais entier
+            if box.height:
+                screen.blit(self.dm_layer, (0, max(S(52) - S(150), S(2) - box.y)))
         self.fight.fx.draw_flash(screen)                          # the flash over the whole screen / le flash sur tout
 
     def draw_fight(self, screen, eng, vals, logo, now, part=None):
@@ -1247,6 +1250,9 @@ class HDRenderer:
             book = bool(small and self.fight_book and panel and moves.rows(game, name))
             who[side] = (human, name, team, panel, spec, book)
         self.compact_sides = [s for s in ("p1", "p2") if who[s][5]] if small else []
+        # the top row tight from the select screen on, so that it does not change size when the books come (1.41 test 7)
+        # / le haut serré dès l'écran de sélection, pour qu'il ne change pas de taille à l'arrivée des carnets
+        self.compact_on = bool(small and self.fight_book)
         self.compact_game = game
         self.compact_names = {s: who[s][1] for s in ("p1", "p2")}
         self.compact_wins = p1_in and p2_in
