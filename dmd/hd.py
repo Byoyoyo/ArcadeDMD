@@ -987,8 +987,12 @@ class HDRenderer:
         side_w = cx - S(160)                                      # the sides, the bars reach this far / les côtés
         # the scores (and PRESS START), smaller, between the top and the bars / les scores, entre le haut et les barres
         logo_w = S(300)
+        piece(cx - logo_w, S(80), 2 * logo_w, S(58), 0.8, cx, S(4), "center")
+        # the bars as they are, full width / les barres telles quelles, toute la largeur
+        piece(0, S(150), side_w, S(86), 1.0, 0, S(52), "left")
+        piece(W - side_w, S(150), side_w, S(86), 1.0, W, S(52), "right")
         for x, anchor, to in ((S(20), "left", S(30)), (cx + logo_w, "right", W - S(30))):
-            score = body.subsurface((x, S(76), cx - logo_w - S(20), S(64))).copy()   # each score, between the top
+            score = body.subsurface((x, S(76), cx - logo_w - S(20), S(70))).copy()   # each score, between the top
             ys = [y for y in range(score.get_height())                              # and its bar / entre le haut
                   if any(sum(score.get_at((xx, y))[:3]) > 140 for xx in range(0, score.get_width(), 3))]  # et sa barre
             if ys:
@@ -996,10 +1000,6 @@ class HDRenderer:
                 sw, sh = int(score.get_width() * 0.78), int(score.get_height() * 0.78)
                 px = to if anchor == "left" else to - sw
                 screen.blit(sm(score, (sw, sh)), (px, S(78) // 2 - sh // 2))
-        piece(cx - logo_w, S(80), 2 * logo_w, S(58), 0.8, cx, S(4), "center")
-        # the bars as they are, full width / les barres telles quelles, toute la largeur
-        piece(0, S(150), side_w, S(86), 1.0, 0, S(52), "left")
-        piece(W - side_w, S(150), side_w, S(86), 1.0, W, S(52), "right")
         # the names and teams, a little smaller, under the bars; the middle (timer, credits) left out
         # les noms et les équipes, un peu plus petits, sous les barres ; le milieu laissé de côté
         names = body.subsurface((0, S(256), W, S(86))).copy()
@@ -1021,18 +1021,18 @@ class HDRenderer:
             rows = [y for y in range(surf.get_height()) if any(sum(surf.get_at((x, y))[:3]) > 140 for x in range(0, surf.get_width(), 3))]
             return (rows[0], rows[-1]) if rows else (0, surf.get_height() - 1)
 
-        cred = body.subsurface((cx - S(170), S(314), S(340), S(76))).copy()
+        cred = body.subsurface((cx - S(170), S(314), S(340), S(70))).copy()
         c0, c1 = lit_rows(cred)
         cred = cred.subsurface((0, c0, cred.get_width(), c1 - c0 + 1))
         pw, ph = int(cred.get_width() * kk), int(cred.get_height() * kk)
         screen.blit(sm(cred, (pw, ph)), (cx - pw // 2, S(self.COMPACT_FRAME)))
         low = S(self.COMPACT_FRAME) + ph
         if len(self.compact_sides) == 2 or (self.compact_wins and len(self.compact_sides) != 1):
-            wins = body.subsurface((cx - S(170), S(390), S(340), self.H - S(390))).copy()   # the wins, at the bottom
-            w0, w1 = lit_rows(wins)
+            wins = body.subsurface((cx - S(170), S(390), S(340), self.H - S(390))).copy()   # the wins, half way
+            w0, w1 = lit_rows(wins)                               # between the credits and the bottom / à mi-chemin
             wins = wins.subsurface((0, w0, wins.get_width(), w1 - w0 + 1))
             ww, wh = int(wins.get_width() * kk), int(wins.get_height() * kk)
-            screen.blit(sm(wins, (ww, wh)), (cx - ww // 2, self.H - S(6) - wh))
+            screen.blit(sm(wins, (ww, wh)), (cx - ww // 2, (low + self.H) // 2 - wh // 2))
         elif len(self.compact_sides) == 1:                        # alone: the stick and the buttons / seul : la manette
             s1 = self.compact_sides[0]
             self.plain_jobs.append(lambda scr, s1=s1, y=low: draw_pad(self, scr, self.fight.moves, s1, self.compact_game,
