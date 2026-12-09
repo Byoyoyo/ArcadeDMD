@@ -176,7 +176,7 @@ class HDRenderer:
         self.fight_pad = os.environ.get("ARCADEDMD_FIGHT_PAD") == "1"   # trial: the stick and buttons in the middle (hd_pad)
         self.fight_compact = os.environ.get("ARCADEDMD_FIGHT_COMPACT") == "1"   # trial: _fight_compact
         self.inputs_strip = False
-        self.fx_layer = None
+        self.fx_layer = self.dm_layer = None
         self.plain_buf = None
         self.plain_jobs = []
         self.compact_sides, self.compact_game, self.compact_names, self.compact_wins = [], {}, {}, False
@@ -944,7 +944,10 @@ class HDRenderer:
             if self.fx_layer is None or self.fx_layer.get_size() != screen.get_size():
                 self.fx_layer = pg.Surface(screen.get_size(), pg.SRCALPHA)
             self.fx_layer.fill((0, 0, 0, 0))
-            self.fight.front(self.fx_layer, now)
+            if self.dm_layer is None or self.dm_layer.get_size() != screen.get_size():
+                self.dm_layer = pg.Surface(screen.get_size(), pg.SRCALPHA)
+            self.dm_layer.fill((0, 0, 0, 0))
+            self.fight.front(self.fx_layer, now, self.dm_layer)
             screen.fill((0, 0, 0))
             self._fight_compact(screen, target, now)
             return
@@ -1039,6 +1042,9 @@ class HDRenderer:
                                                                      self.compact_names.get(s1), cx - S(126), cx + S(126),
                                                                      y + S(8), self.H - S(6), now))
         screen.blit(self.fx_layer, (0, S(52) - S(150)))           # the effects, moved up with the bars / avec les barres
+        box = self.dm_layer.get_bounding_rect(min_alpha=8)       # the name of a DM, moved up as much but whole
+        if box.height:                                           # / le nom d'un DM, remonté pareil mais entier
+            screen.blit(self.dm_layer, (0, max(S(52) - S(150), S(2) - box.y)))
         self.inputs_strip = True
         try:
             for job in self.plain_jobs:

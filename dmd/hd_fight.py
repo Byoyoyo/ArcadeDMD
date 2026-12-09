@@ -1180,13 +1180,13 @@ class FightFX:
             self.rays = self.hd._surf(Image.merge("RGB", (m, m.point(lambda v: v * 9 // 10), m.point(lambda v: v * 7 // 10))))
         return self.rays
 
-    def front(self, layer, now):
+    def front(self, layer, now, dm_layer=None):
         """Trial (hd._fight_compact): the effects drawn over the fight screen, on a layer of their own.
         / Essai : les effets dessinés par-dessus l'écran de combat, sur un calque à part."""
         if not getattr(self, "idle", False):
             self._danger(layer, now)
         self.fx.draw(layer, "front")
-        self.dm.draw(layer, now)
+        self.dm.draw(dm_layer if dm_layer is not None else layer, now)   # the name of a DM, on its own layer if given
         self._next_fighter(layer, now)
         self._banners(layer, now)
         if self.warm and len(self.fx.parts) < 60:
