@@ -46,7 +46,7 @@ from .hd_spf import SCENES as _SCENES_SPF
 from .hd_games6 import SCENES_PB1 as _SCENES_PB1
 from .hd_mercs import SCENES as _SCENES_MERCS
 from .hd_squad import SCENES as _SCENES_SQUAD
-from .hd_moves import draw_panel, draw_wins
+from .hd_moves import draw_inputs, draw_panel, draw_wins
 from .hd_book import draw_book
 from .hd_pad import draw_pad
 from .hd_specials import draw_specials, fighter_rows, hyper_rows, power_label, timer_name
@@ -174,8 +174,11 @@ class HDRenderer:
         self.fight_book = book == "1" if book in ("0", "1") else (cfg or {}).get("fight_book") is not False
         self.book_k, self.book_w, self.book_lay = {}, {}, {}
         self.fight_pad = os.environ.get("ARCADEDMD_FIGHT_PAD") == "1"   # trial: the stick and buttons in the middle (hd_pad)
+        self.fight_compact = os.environ.get("ARCADEDMD_FIGHT_COMPACT") == "1"   # trial: _fight_compact
+        self.inputs_strip = False
         self.plain_buf = None
         self.plain_jobs = []
+        self.compact_sides, self.compact_game = [], {}
         self.intro_serial = 0         # game logo when a game starts (the engine counts the starts)
         self.intro_t0 = None
         self.intro_len = 2.6
@@ -933,6 +936,7 @@ class HDRenderer:
             self.plain_buf = pg.Surface(screen.get_size()).convert()
         body = self.plain_buf
         self.plain_jobs = []
+        self.compact_sides = []
         target = self.fight.begin(body, now)
         kind = self.draw_fight(target, eng, vals, logo, now, part="body")
         self.fight.end(body, target, now)
@@ -940,9 +944,50 @@ class HDRenderer:
         if kind is not None:                                  # nobody plays, or no list of moves: as it is / tel quel
             screen.blit(body, (0, 0))
             return
+        if self.fight_compact and self.compact_sides:
+            self._fight_compact(screen, body, now)
+            return
         screen.blit(body, (0, -self.S(self.PLAIN_UP)))
         for job in self.plain_jobs:
             job(screen)
+
+    COMPACT = 0.82                 # trial: the top of the fight screen, smaller / le haut de l'écran, plus petit
+
+    def _fight_compact(self, screen, body, now):
+        """Trial (ARCADEDMD_FIGHT_COMPACT=1), where a player has his book of moves. The scores, the bars, the timer and
+        the names are drawn a little smaller and higher, which leaves under the names a line for the buttons pressed.
+        The credits and the wins, narrower, come down to the top of the books.
+        / Essai, là où un joueur a son carnet de coups. Les scores, les barres, le chrono et les noms un peu plus petits
+        et plus haut, ce qui laisse sous les noms une ligne pour les touches appuyées. Les crédits et les victoires, plus
+        étroits, descendent au haut des carnets."""
+        pg, S, W = self.pg, self.S, self.W
+        cx = W // 2
+        mid = (cx - S(170), S(305), S(340), self.H - S(305))     # the credits and the wins / les crédits et les victoires
+        top = body.subsurface((0, S(80), W, S(262))).copy()       # the scores down to the names / des scores aux noms
+        pg.draw.rect(top, (0, 0, 0), (mid[0], mid[1] - S(80), mid[2], S(60)))
+        z = self.COMPACT
+        tw, th = int(W * z), int(top.get_height() * z)
+        screen.blit(pg.transform.smoothscale(top, (tw, th)), ((W - tw) // 2, S(8)))
+        piece = body.subsurface(mid).copy()
+        k = 0.8
+        pw, ph = int(mid[2] * k), int(mid[3] * k)
+        screen.blit(pg.transform.smoothscale(piece, (pw, ph)), (cx - pw // 2, S(262)))
+        self.inputs_strip = True
+        try:
+            for job in self.plain_jobs:
+                job(screen)
+        finally:
+            self.inputs_strip = False
+        y = S(8) + th + S(16)                                     # the buttons pressed, under each player's name
+        for side in self.compact_sides:
+            sd = self.fight.moves.sides.get(side)
+            game = self.compact_game
+            names = game.get("buttons") if isinstance(game.get("buttons"), dict) else {}
+            xa, xb = (S(40), cx - S(190)) if side == "p1" else (cx + S(190), W - S(40))
+            clip = screen.get_clip()
+            screen.set_clip((xa - S(10), y - S(26), xb - xa + S(20), S(52)))   # the slide stays in its line
+            draw_inputs(self, screen, self.fight.moves, sd, names, xa, xb, y, now, r=S(16))
+            screen.set_clip(clip)
 
     def draw_fight(self, screen, eng, vals, logo, now, part=None):
         """part "body" (_fight_plain, the fights without their stage): the top row small, lower by what the picture is
@@ -1061,6 +1106,8 @@ class HDRenderer:
             # 1.41: without the stage, the book of the fighter's moves in place of that panel / le carnet de ses coups
             book = bool(small and self.fight_book and panel and moves.rows(game, name))
             who[side] = (human, name, team, panel, spec, book)
+        self.compact_sides = [s for s in ("p1", "p2") if who[s][5]] if small else []
+        self.compact_game = game
         if small and self.fight_pad and moves is not None:   # trial: the players' panels in the middle / au milieu
             players = [s for s in ("p1", "p2") if who[s][0] and who[s][3]]
             players = players if len(players) == 1 else []       # with two players the wins take the middle

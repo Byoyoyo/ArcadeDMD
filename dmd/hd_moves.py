@@ -767,9 +767,10 @@ def draw_panel(hd, screen, moves, side, vals, game, name, x0, x1, y0, now, lost,
             x += hd.put(screen, hd.text(tr("SUPER À 100 %", "SUPER AT 100 %"), "xbold", S(15), GREY, glow=0), x, gy, "left",
                         "middle")
             gauge_end = x
-        draw_inputs(hd, screen, moves, sd, names, gauge_end + S(26), x1 - S(16), gy, now)
+        if not (book and getattr(hd, "inputs_strip", False)):  # trial: on a line of their own / sur leur propre ligne
+            draw_inputs(hd, screen, moves, sd, names, gauge_end + S(26), x1 - S(16), gy, now)
         return h
-    if tall:                                                      # the inputs pressed, beside the gauge / à côté de la jauge
+    if tall and not (book and getattr(hd, "inputs_strip", False)):   # the inputs pressed, beside the gauge
         draw_inputs(hd, screen, moves, sd, names, gauge_end + S(26), x1 - S(16), gy, now)
     if book is not None:
         book.update(rows=rows, avail=avail, maxed=maxed, names=names, sd=sd)
@@ -827,7 +828,7 @@ def draw_panel(hd, screen, moves, side, vals, game, name, x0, x1, y0, now, lost,
     return h
 
 
-def draw_inputs(hd, screen, moves, sd, names, xa, xb, y, now):
+def draw_inputs(hd, screen, moves, sd, names, xa, xb, y, now, r=None):
     """The inputs of a player as training mode shows them (1.32 test 3): each direction of the stick and the buttons
     pressed with it, the newest on the right and lit, the older ones fading, all gone a moment after the last one.
     / Les touches d'un joueur comme le mode entraînement : chaque direction et les boutons appuyés avec, la plus récente à
@@ -840,7 +841,8 @@ def draw_inputs(hd, screen, moves, sd, names, xa, xb, y, now):
     fade = 1.0 if idle < INPUT_KEEP else max(0.0, 1.0 - (idle - INPUT_KEEP) / 0.6)
     if fade <= 0:
         return
-    r, sp, gg = S(14), S(4), S(12)
+    strip, r = r is not None, r or S(14)
+    sp, gg = max(S(4), r // 4), max(S(12), int(r * 0.85))
     slot = 2 * r + sp
     chosen, room = [], xb - xa
     for g in reversed(groups):                                    # the newest that fit / les plus récentes qui tiennent
@@ -854,6 +856,13 @@ def draw_inputs(hd, screen, moves, sd, names, xa, xb, y, now):
         room -= need
     chosen.reverse()
     x = xb - sum(w for _, w in chosen) - gg * max(0, len(chosen) - 1)
+    if strip and chosen:                                          # the line scrolls: the newest slides in from the right,
+        seen = sd.__dict__.setdefault("strip_seen", {})           # timed from when it was first drawn / depuis son arrivée
+        first = seen.setdefault(chosen[-1][0][0], now)
+        if len(seen) > 64:
+            for k in sorted(seen)[:-8]:
+                del seen[k]
+        x += (chosen[-1][1] + gg) * max(0.0, min(1.0, 1.0 - (now - first) / 0.14))
     for i, ((t, d, btns), w) in enumerate(chosen):
         age = len(chosen) - 1 - i
         alpha = int((255 if age == 0 else max(110, 230 - 16 * age)) * fade)
