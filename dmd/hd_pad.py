@@ -61,13 +61,13 @@ def draw_pad(hd, screen, moves, side, game, name, x0, x1, y0, y1, now, small=Fal
     title, tcol = doing(moves, sd, game, name, now)
     top = y0
     if not small:                                                 # the move in progress over the panel / le coup en cours
-        tsize = S(30)
+        tsize = S(26)
         if title:
             size = hd.fit_size(title, "xbold", tsize, int(w - S(10)), S(14))
             hd.put(screen, hd.text(title, "xbold", size, tcol, glow=0.35), (x0 + x1) / 2, y0 + tsize * 0.55, "center", "middle")
         top = y0 + tsize * 1.15
     # the stick on the left, the four buttons on the right / le stick à gauche, les quatre boutons à droite
-    R = min((y1 - top) * 0.40, w * 0.17)
+    R = min((y1 - top) * 0.36, (w - S(8)) / 6.3)                 # the whole panel holds in its box / tient dans sa boîte
     rb = R * 0.42
     gap = rb * 2.3
     total = 2 * R + R * 0.45 + 3 * gap + 2 * rb

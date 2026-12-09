@@ -179,7 +179,7 @@ class HDRenderer:
         self.fx_layer = None
         self.plain_buf = None
         self.plain_jobs = []
-        self.compact_sides, self.compact_game = [], {}
+        self.compact_sides, self.compact_game, self.compact_names, self.compact_wins = [], {}, {}, False
         self.intro_serial = 0         # game logo when a game starts (the engine counts the starts)
         self.intro_t0 = None
         self.intro_len = 2.6
@@ -958,6 +958,8 @@ class HDRenderer:
             job(screen)
 
     COMPACT_GAP = 128              # trial: the books reach this close to the middle / les carnets jusque-là du milieu
+    COMPACT_EDGE = 12              # and this close to the sides / et jusque-là des bords
+    COMPACT_FRAME = 272            # the top of their frame / le haut de leur cadre
 
     def _fight_compact(self, screen, body, now):
         """Trial (ARCADEDMD_FIGHT_COMPACT=1), where a player has his book of moves. The top of the fight screen is laid
@@ -985,8 +987,15 @@ class HDRenderer:
         side_w = cx - S(160)                                      # the sides, the bars reach this far / les côtés
         # the scores (and PRESS START), smaller, between the top and the bars / les scores, entre le haut et les barres
         logo_w = S(300)
-        piece(S(20), S(80), cx - logo_w - S(20), S(56), 0.78, S(30), S(10), "left")
-        piece(cx + logo_w, S(80), cx - logo_w - S(20), S(56), 0.78, W - S(30), S(10), "right")
+        for x, anchor, to in ((S(20), "left", S(30)), (cx + logo_w, "right", W - S(30))):
+            score = body.subsurface((x, S(76), cx - logo_w - S(20), S(64))).copy()   # each score, between the top
+            ys = [y for y in range(score.get_height())                              # and its bar / entre le haut
+                  if any(sum(score.get_at((xx, y))[:3]) > 140 for xx in range(0, score.get_width(), 3))]  # et sa barre
+            if ys:
+                score = score.subsurface((0, ys[0], score.get_width(), ys[-1] - ys[0] + 1))
+                sw, sh = int(score.get_width() * 0.78), int(score.get_height() * 0.78)
+                px = to if anchor == "left" else to - sw
+                screen.blit(sm(score, (sw, sh)), (px, S(78) // 2 - sh // 2))
         piece(cx - logo_w, S(80), 2 * logo_w, S(58), 0.8, cx, S(4), "center")
         # the bars as they are, full width / les barres telles quelles, toute la largeur
         piece(0, S(150), side_w, S(86), 1.0, 0, S(52), "left")
@@ -1005,12 +1014,30 @@ class HDRenderer:
         top_mid = body.subsurface((cx - S(160), S(138), S(320), S(176))).copy()
         piece_w = int(S(320) * 0.8)
         screen.blit(sm(top_mid, (piece_w, int(S(176) * 0.8))), (cx - piece_w // 2, S(52)))
-        # the credits and the wins, narrower, down to the top of the books / plus étroits, au haut des carnets
-        mid = (cx - S(170), S(314), S(340), self.H - S(314))
-        src = body.subsurface(mid).copy()
+        # the credits, narrower, their top on the top of the books / plus étroits, leur haut sur celui des carnets
         kk = 0.72
-        pw, ph = int(mid[2] * kk), int(mid[3] * kk)
-        screen.blit(sm(src, (pw, ph)), (cx - pw // 2, S(262)))
+
+        def lit_rows(surf):
+            rows = [y for y in range(surf.get_height()) if any(sum(surf.get_at((x, y))[:3]) > 140 for x in range(0, surf.get_width(), 3))]
+            return (rows[0], rows[-1]) if rows else (0, surf.get_height() - 1)
+
+        cred = body.subsurface((cx - S(170), S(314), S(340), S(76))).copy()
+        c0, c1 = lit_rows(cred)
+        cred = cred.subsurface((0, c0, cred.get_width(), c1 - c0 + 1))
+        pw, ph = int(cred.get_width() * kk), int(cred.get_height() * kk)
+        screen.blit(sm(cred, (pw, ph)), (cx - pw // 2, S(self.COMPACT_FRAME)))
+        low = S(self.COMPACT_FRAME) + ph
+        if len(self.compact_sides) == 2 or (self.compact_wins and len(self.compact_sides) != 1):
+            wins = body.subsurface((cx - S(170), S(390), S(340), self.H - S(390))).copy()   # the wins, at the bottom
+            w0, w1 = lit_rows(wins)
+            wins = wins.subsurface((0, w0, wins.get_width(), w1 - w0 + 1))
+            ww, wh = int(wins.get_width() * kk), int(wins.get_height() * kk)
+            screen.blit(sm(wins, (ww, wh)), (cx - ww // 2, self.H - S(6) - wh))
+        elif len(self.compact_sides) == 1:                        # alone: the stick and the buttons / seul : la manette
+            s1 = self.compact_sides[0]
+            self.plain_jobs.append(lambda scr, s1=s1, y=low: draw_pad(self, scr, self.fight.moves, s1, self.compact_game,
+                                                                     self.compact_names.get(s1), cx - S(126), cx + S(126),
+                                                                     y + S(8), self.H - S(6), now))
         screen.blit(self.fx_layer, (0, S(52) - S(150)))           # the effects, moved up with the bars / avec les barres
         self.inputs_strip = True
         try:
@@ -1023,7 +1050,7 @@ class HDRenderer:
             sd = self.fight.moves.sides.get(side)
             game = self.compact_game
             names_b = game.get("buttons") if isinstance(game.get("buttons"), dict) else {}
-            xa, xb = (S(40), cx - S(140)) if side == "p1" else (cx + S(140), W - S(40))
+            xa, xb = (S(18), cx - S(140)) if side == "p1" else (cx + S(140), W - S(18))
             clip = screen.get_clip()
             screen.set_clip((xa - S(10), y - S(26), xb - xa + S(20), S(52)))   # the slide stays in its line
             draw_inputs(self, screen, self.fight.moves, sd, names_b, xa, xb, y, now, r=S(16))
@@ -1149,6 +1176,8 @@ class HDRenderer:
             who[side] = (human, name, team, panel, spec, book)
         self.compact_sides = [s for s in ("p1", "p2") if who[s][5]] if small else []
         self.compact_game = game
+        self.compact_names = {s: who[s][1] for s in ("p1", "p2")}
+        self.compact_wins = p1_in and p2_in
         if small and self.fight_pad and moves is not None:   # trial: the players' panels in the middle / au milieu
             players = [s for s in ("p1", "p2") if who[s][0] and who[s][3]]
             players = players if len(players) == 1 else []       # with two players the wins take the middle
@@ -1188,12 +1217,13 @@ class HDRenderer:
                     else:
                         self.draw_team_line(screen, team, W - S(40) - tw - S(40) - nw - S(30), int(cx + S(176)), S(318), side)
                 gap = S(self.COMPACT_GAP if self.fight_compact and book else 176)   # trial: the books wider
-                x0, x1 = (S(36), int(cx - gap)) if side == "p1" else (int(cx + gap), W - S(36))
+                edge = S(self.COMPACT_EDGE if self.fight_compact and book else 36)
+                x0, x1 = (edge, int(cx - gap)) if side == "p1" else (int(cx + gap), W - edge)
                 lost = sum(1 for _, st in team if st == "done") if team else _num(vals.get(f"_{side}_lost"))
                 health = _num(vals.get("health" if side == "p1" else "health_p2"))
                 if book:                          # every move of the fighter, the desperation moves on the side nobody plays
-                    fx = (int(cx + gap), W - S(36)) if side == "p1" else (S(36), int(cx - gap))
-                    free = (fx[0], fx[1], S(296), self.H - S(5)) if not other[0] else None
+                    fx = (int(cx + gap), W - edge) if side == "p1" else (edge, int(cx - gap))
+                    free = (fx[0], fx[1], S(self.COMPACT_FRAME if self.fight_compact else 296), self.H - S(5)) if not other[0] else None
                     args = (moves, side, dict(vals), game, name, x0, x1, S(352 - self.PLAIN_UP), self.H - S(5), now, lost, health)
                     head = ZoomedHD(self, 1.0, tall=True)
                     self.plain_jobs.append(lambda scr, a=args, b=head, f=free, c=side_color(side): draw_book(self, b, scr, *a, free=f, color=c))
