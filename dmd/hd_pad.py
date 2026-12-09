@@ -73,41 +73,56 @@ def draw_pad(hd, screen, moves, side, game, name, x0, x1, y0, y1, now, small=Fal
     total = 2 * R + R * 0.45 + 3 * gap + 2 * rb
     sx = x0 + (w - total) / 2 + R
     sy = top + (y1 - top) / 2 + R * 0.06
-    surf = pg.Surface((int(w), int(h)), pg.SRCALPHA)
-    ox, oy = x0, y0
-
-    def P(x, y):
-        return int(x - ox), int(y - oy)
-
-    ring = _mix((60, 64, 84), GOLD, 0.5 * wake)
-    pg.draw.circle(surf, (14, 15, 22, 235), P(sx, sy), int(R))
-    pg.draw.circle(surf, ring + (255,), P(sx, sy), int(R), max(2, S(3)))
-    for k in (1, 2, 3, 4, 6, 7, 8, 9):                            # the eight ways, notched / les huit directions
-        vx, vy = VEC[k]
-        n = math.hypot(vx, vy)
-        px, py = sx + vx / n * R * 0.80, sy + vy / n * R * 0.80
-        on = k == d and wake > 0.9
-        pg.draw.circle(surf, (GOLD if on else (70, 76, 96)) + (255,), P(px, py), max(2, int(R * (0.10 if on else 0.06))))
-    vx, vy = VEC.get(d, (0, 0))
-    n = math.hypot(vx, vy) or 1.0
-    bx, by = sx + vx / n * R * 0.42, sy + vy / n * R * 0.42
-    pg.draw.line(surf, (150, 150, 165, 255), P(sx, sy), P(bx, by), max(3, int(R * 0.16)))
-    ball = (220, 40, 40) if d != 5 else (170, 40, 40)
-    pg.draw.circle(surf, _mix((90, 30, 30), ball, wake) + (255,), P(bx, by), int(R * 0.34))
-    pg.draw.circle(surf, (255, 255, 255, int(120 * wake)), P(bx - R * 0.10, by - R * 0.10), max(2, int(R * 0.10)))
     bx0 = sx + R + R * 0.45 + rb
-    for i, b in enumerate(ORDER):
+    ox, oy = x0, y0
+    q = 3                                                         # the shapes drawn bigger then brought down: smooth
+    key = (int(w), int(h), round(sx - ox, 1), round(sy - oy, 1), round(R, 1), d, tuple(sorted(held)), round(wake, 2))
+    cache = hd.__dict__.setdefault("pad_kept", {})               # / les formes en grand puis réduites : bords lisses
+    surf = cache.get(key)
+    if surf is None:
+        if len(cache) > 64:
+            cache.clear()
+        big = pg.Surface((int(w) * q, int(h) * q), pg.SRCALPHA)
+
+        def P(x, y):
+            return int((x - ox) * q), int((y - oy) * q)
+
+        def disc(col, xy, rad, width=0):
+            pg.draw.circle(big, col, P(*xy), max(1, int(rad * q)), width * q if width else 0)
+
+        ring = _mix((60, 64, 84), GOLD, 0.5 * wake)
+        disc((14, 15, 22, 235), (sx, sy), R)
+        disc(ring + (255,), (sx, sy), R, max(2, S(3)))
+        for k in (1, 2, 3, 4, 6, 7, 8, 9):                        # the eight ways, notched / les huit directions
+            vx, vy = VEC[k]
+            n = math.hypot(vx, vy)
+            on = k == d and wake > 0.9
+            disc((GOLD if on else (70, 76, 96)) + (255,), (sx + vx / n * R * 0.80, sy + vy / n * R * 0.80),
+                 max(2, R * (0.10 if on else 0.06)))
+        vx, vy = VEC.get(d, (0, 0))
+        n = math.hypot(vx, vy) or 1.0
+        bx, by = sx + vx / n * R * 0.42, sy + vy / n * R * 0.42
+        pg.draw.line(big, (150, 150, 165, 255), P(sx, sy), P(bx, by), max(3, int(R * 0.16)) * q)
+        ball = (220, 40, 40) if d != 5 else (170, 40, 40)
+        disc(_mix((90, 30, 30), ball, wake) + (255,), (bx, by), R * 0.34)
+        disc((255, 255, 255, int(120 * wake)), (bx - R * 0.10, by - R * 0.10), max(2, R * 0.10))
+        for i, b in enumerate(ORDER):
+            cx, cy = bx0 + i * gap, sy + LIFT[b] * R
+            col = BTN_COL[b]
+            on = b in held
+            if on:
+                disc(col + (90,), (cx, cy), rb * 1.45)
+            rr = rb * (1.08 if on else 1.0)
+            disc(_mix((40, 42, 54), col, 1.0 if on else 0.42 * wake) + (255,), (cx, cy), rr)
+            disc((255, 255, 255, 230 if on else int(60 * wake)), (cx, cy), rr, max(1, S(2)))
+        surf = cache[key] = pg.transform.smoothscale(big, (int(w), int(h)))
+    screen.blit(surf, (int(ox), int(oy)))
+    for i, b in enumerate(ORDER):                                 # the letters over them / les lettres par-dessus
         cx, cy = bx0 + i * gap, sy + LIFT[b] * R
-        col = BTN_COL[b]
         on = b in held
-        if on:
-            pg.draw.circle(surf, col + (90,), P(cx, cy), int(rb * 1.45))
-        pg.draw.circle(surf, (_mix((40, 42, 54), col, 1.0 if on else 0.42 * wake)) + (255,), P(cx, cy), int(rb * (1.08 if on else 1.0)))
-        pg.draw.circle(surf, (255, 255, 255, 230 if on else int(60 * wake)), P(cx, cy), int(rb * (1.08 if on else 1.0)), max(1, S(2)))
         label = str(names.get(b, b))
         t = hd.text(b, "black", int(rb * 0.95), (20, 20, 26) if on else _mix((90, 94, 110), CREAM, 0.6 * wake), glow=0)
-        hd.put(surf, t, *P(cx, cy), "center", "middle")
+        hd.put(screen, t, cx, cy, "center", "middle")
         if not small and label != b:                              # the game's name under it / son nom dans le jeu dessous
-            hd.put(surf, hd.text(label, "xbold", max(S(10), int(rb * 0.62)), CREAM if on else GREY, glow=0),
-                   *P(cx, cy + rb * 1.55), "center", "middle")
-    screen.blit(surf, (int(ox), int(oy)))
+            hd.put(screen, hd.text(label, "xbold", max(S(10), int(rb * 0.62)), CREAM if on else GREY, glow=0),
+                   cx, cy + rb * 1.55, "center", "middle")

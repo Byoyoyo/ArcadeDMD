@@ -113,7 +113,7 @@ def _columns(hd, cards, room, height):
                 continue
             if stacked:
                 ch = min(S(56), height / per)
-                nf, r0 = max(S(11), min(S(21), int(ch * 0.38))), min(S(16), int(ch * 0.27))
+                nf, r0 = max(S(11), min(S(21), int(ch * 0.36))), min(S(17), int(ch * 0.30))
             else:
                 ch = min(S(40), height / per)
                 nf, r0 = max(S(11), min(S(20), int(ch * 0.62))), min(S(15), int(ch * 0.42))
@@ -208,7 +208,7 @@ def _specials(hd, screen, moves, sd, cards, lay, names, xa, top, bottom, now):
             _command(hd, screen, moves, xa + left + cw - S(10) - _width(slots, len(groups), r, sp), y + ch * 0.5, r, sp, steps,
                      groups, names, lit=lit, held=held, pulse=pulse)
             continue
-        hd.put(screen, name, x, y + ch * 0.26, "left", "middle")
+        hd.put(screen, name, x, y + ch * 0.24, "left", "middle")
         end = _command(hd, screen, moves, x, y + ch * 0.70, r, sp, steps, groups, names, lit=lit, held=held, pulse=pulse)
         when = WHEN.get(row.get("when"))
         if when:                                                  # in the air, close: after its buttons / après ses boutons

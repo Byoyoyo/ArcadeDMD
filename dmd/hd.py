@@ -177,6 +177,8 @@ class HDRenderer:
         self.fight_compact = os.environ.get("ARCADEDMD_FIGHT_COMPACT") != "0"   # test: _fight_compact, on with the book
         self.inputs_strip = False
         self.fx_layer = self.dm_layer = None
+        self.dm_drawn = True
+        self.compact_kept = {}
         self.plain_buf = None
         self.plain_jobs = []
         self.compact_sides, self.compact_game, self.compact_names, self.compact_wins = [], {}, {}, False
@@ -946,11 +948,24 @@ class HDRenderer:
             self.fx_layer.fill((0, 0, 0, 0))
             if self.dm_layer is None or self.dm_layer.get_size() != screen.get_size():
                 self.dm_layer = pg.Surface(screen.get_size(), pg.SRCALPHA)
-            self.dm_layer.fill((0, 0, 0, 0))
+                self.dm_drawn = True
+            if self.dm_drawn:                                     # cleared only once something was drawn on it
+                self.dm_layer.fill((0, 0, 0, 0))                  # / effacé seulement après un dessin
+            dmo = self.fight.dm                                   # a DM under way or just over / un DM en cours ou fini
+            self.dm_drawn = (any(now < dmo.end(d) + 2.0 for d in dmo.on.values())
+                             or any(now - h[0] < 2.0 for h in getattr(dmo, "hits", {}).values()))
             self.fight.front(self.fx_layer, now, self.dm_layer)
             screen.fill((0, 0, 0))
-            self._fight_compact(screen, target, now)
-            return
+            try:
+                self._fight_compact(screen, target, now)
+                return
+            except Exception as e:                            # never the whole screen lost for it: the fight screen
+                self.fight_compact = False                    # of 1.41 until the program starts again, and the log
+                import traceback                              # says where / jamais tout l'écran perdu pour ça : l'écran
+                at = " < ".join(f"{os.path.basename(f.filename)}:{f.lineno}"   # de la 1.41 jusqu'au prochain lancement
+                                for f in traceback.extract_tb(e.__traceback__)[::-1][:4])
+                self.log(tr(f"écran de combat serré : {e!r} ({at}), écran de la 1.41 à la place",
+                            f"tighter fight screen: {e!r} ({at}), the 1.41 screen instead"))
         self.fight.end(body, target, now)
         screen.fill((0, 0, 0))
         if kind is not None:                                  # nobody plays, or no list of moves: as it is / tel quel
@@ -962,7 +977,8 @@ class HDRenderer:
 
     COMPACT_GAP = 128              # trial: the books reach this close to the middle / les carnets jusque-là du milieu
     COMPACT_EDGE = 12              # and this close to the sides / et jusque-là des bords
-    COMPACT_FRAME = 272            # the top of their frame / le haut de leur cadre
+    COMPACT_FRAME = 266            # the top of their frame / le haut de leur cadre
+    COMPACT_FOOT = 15              # and how far their bottom stays from the bottom of the screen / et leur bas du bas
 
     def _fight_compact(self, screen, body, now):
         """Trial (ARCADEDMD_FIGHT_COMPACT=1), where a player has his book of moves. The top of the fight screen is laid
@@ -977,14 +993,35 @@ class HDRenderer:
         plus larges."""
         pg, S, W = self.pg, self.S, self.W
         cx = W // 2
-        sm = pg.transform.smoothscale
+        kept = self.compact_kept
+
+        def sm(src, size, key):
+            """src scaled to size, kept as long as src stays the same: most of the top row only changes now and then.
+            / src à la taille voulue, gardé tant que src ne change pas : le haut de l'écran change peu."""
+            data = pg.image.tobytes(src, "RGB")
+            hit = kept.get(key)
+            if hit is None or hit[0] != size or hit[1] != data:
+                hit = kept[key] = (size, data, pg.transform.smoothscale(src, size))
+            return hit[2]
+
+        def lit_rows(surf, key):
+            """The first and last rows with something lit, found by a mask (a pixel at a time took 15 ms a picture).
+            / La première et la dernière ligne où quelque chose est allumé, par un masque (pixel par pixel : 15 ms)."""
+            data, key = pg.image.tobytes(surf, "RGB"), ("lit", key)
+            hit = kept.get(key)
+            if hit is None or hit[0] != data:
+                m = pg.mask.from_threshold(surf, (0, 0, 0, 255), (48, 48, 48, 255))
+                m.invert()
+                boxes = m.get_bounding_rects()
+                hit = kept[key] = (data, (min(b.y for b in boxes), max(b.bottom for b in boxes) - 1) if boxes else None)
+            return hit[1]
 
         def piece(x, y, w, h, k, to_x, to_y, anchor):
             """A part of the picture drawn, scaled by k and put down. / Une partie de l'image, à l'échelle k, posée."""
-            src = body.subsurface((x, y, w, h)).copy()
+            src = body.subsurface((x, y, w, h))
             pw, ph = max(1, int(w * k)), max(1, int(h * k))
             px = to_x if anchor == "left" else to_x - pw if anchor == "right" else to_x - pw // 2
-            screen.blit(sm(src, (pw, ph)) if k != 1 else src, (int(px), int(to_y)))
+            screen.blit(sm(src, (pw, ph), ("piece", x, y)) if k != 1 else src, (int(px), int(to_y)))
             return ph
 
         side_w = cx - S(160)                                      # the sides, the bars reach this far / les côtés
@@ -995,14 +1032,13 @@ class HDRenderer:
         piece(0, S(150), side_w, S(86), 1.0, 0, S(52), "left")
         piece(W - side_w, S(150), side_w, S(86), 1.0, W, S(52), "right")
         for x, anchor, to in ((S(20), "left", S(30)), (cx + logo_w, "right", W - S(30))):
-            score = body.subsurface((x, S(76), cx - logo_w - S(20), S(70))).copy()   # each score, between the top
-            ys = [y for y in range(score.get_height())                              # and its bar / entre le haut
-                  if any(sum(score.get_at((xx, y))[:3]) > 140 for xx in range(0, score.get_width(), 3))]  # et sa barre
+            score = body.subsurface((x, S(76), cx - logo_w - S(20), S(70)))   # each score, between the top and its bar
+            ys = lit_rows(score, ("score", x))                                  # / chaque score, entre le haut et sa barre
             if ys:
-                score = score.subsurface((0, ys[0], score.get_width(), ys[-1] - ys[0] + 1))
+                score = score.subsurface((0, ys[0], score.get_width(), ys[1] - ys[0] + 1))
                 sw, sh = int(score.get_width() * 0.78), int(score.get_height() * 0.78)
                 px = to if anchor == "left" else to - sw
-                screen.blit(sm(score, (sw, sh)), (px, S(78) // 2 - sh // 2))
+                screen.blit(sm(score, (sw, sh), ("score", anchor)), (px, S(78) // 2 - sh // 2))
         # the names and teams, a little smaller, under the bars; the middle (timer, credits) left out
         # les noms et les équipes, un peu plus petits, sous les barres ; le milieu laissé de côté
         names = body.subsurface((0, S(256), W, S(86))).copy()
@@ -1010,41 +1046,38 @@ class HDRenderer:
         pg.draw.rect(names, (0, 0, 0), (cx - S(175), S(314) - S(256), S(350), S(86)))
         k = 0.84
         lw, nh = int(cx * k), int(names.get_height() * k)
-        screen.blit(sm(names.subsurface((0, 0, cx, names.get_height())), (lw, nh)), (S(6), S(140)))
-        screen.blit(sm(names.subsurface((cx, 0, W - cx, names.get_height())), (int((W - cx) * k), nh)),
+        screen.blit(sm(names.subsurface((0, 0, cx, names.get_height())), (lw, nh), "name1"), (S(6), S(140)))
+        screen.blit(sm(names.subsurface((cx, 0, W - cx, names.get_height())), (int((W - cx) * k), nh), "name2"),
                     (W - S(6) - int((W - cx) * k), S(140)))
         # the timer and the logo, a little smaller, in the middle / le chrono et le logo, un peu plus petits, au milieu
-        top_mid = body.subsurface((cx - S(160), S(138), S(320), S(176))).copy()
+        top_mid = body.subsurface((cx - S(160), S(138), S(320), S(176)))
         piece_w = int(S(320) * 0.8)
-        screen.blit(sm(top_mid, (piece_w, int(S(176) * 0.8))), (cx - piece_w // 2, S(52)))
+        screen.blit(sm(top_mid, (piece_w, int(S(176) * 0.8)), "timer"), (cx - piece_w // 2, S(52)))
         # the credits, narrower, their top on the top of the books / plus étroits, leur haut sur celui des carnets
         kk = 0.72
 
-        def lit_rows(surf):
-            rows = [y for y in range(surf.get_height()) if any(sum(surf.get_at((x, y))[:3]) > 140 for x in range(0, surf.get_width(), 3))]
-            return (rows[0], rows[-1]) if rows else (0, surf.get_height() - 1)
-
-        cred = body.subsurface((cx - S(170), S(314), S(340), S(70))).copy()
-        c0, c1 = lit_rows(cred)
+        cred = body.subsurface((cx - S(170), S(314), S(340), S(70)))
+        c0, c1 = lit_rows(cred, "credits") or (0, cred.get_height() - 1)
         cred = cred.subsurface((0, c0, cred.get_width(), c1 - c0 + 1))
         pw, ph = int(cred.get_width() * kk), int(cred.get_height() * kk)
-        screen.blit(sm(cred, (pw, ph)), (cx - pw // 2, S(self.COMPACT_FRAME)))
+        screen.blit(sm(cred, (pw, ph), "credits"), (cx - pw // 2, S(self.COMPACT_FRAME)))
         low = S(self.COMPACT_FRAME) + ph
         if len(self.compact_sides) == 2 or (self.compact_wins and len(self.compact_sides) != 1):
-            wins = body.subsurface((cx - S(170), S(390), S(340), self.H - S(390))).copy()   # the wins, half way
-            w0, w1 = lit_rows(wins)                               # between the credits and the bottom / à mi-chemin
+            wins = body.subsurface((cx - S(170), S(390), S(340), self.H - S(390)))   # the wins, half way between
+            w0, w1 = lit_rows(wins, "wins") or (0, wins.get_height() - 1)  # the credits and the bottom / à mi-chemin
             wins = wins.subsurface((0, w0, wins.get_width(), w1 - w0 + 1))
             ww, wh = int(wins.get_width() * kk), int(wins.get_height() * kk)
-            screen.blit(sm(wins, (ww, wh)), (cx - ww // 2, (low + self.H) // 2 - wh // 2))
+            screen.blit(sm(wins, (ww, wh), "wins"), (cx - ww // 2, (low + self.H) // 2 - wh // 2))
         elif len(self.compact_sides) == 1:                        # alone: the stick and the buttons / seul : la manette
             s1 = self.compact_sides[0]
             self.plain_jobs.append(lambda scr, s1=s1, y=low: draw_pad(self, scr, self.fight.moves, s1, self.compact_game,
                                                                      self.compact_names.get(s1), cx - S(126), cx + S(126),
-                                                                     y + S(8), self.H - S(6), now))
+                                                                     y + S(8), self.H - S(self.COMPACT_FOOT), now))
         screen.blit(self.fx_layer, (0, S(52) - S(150)))           # the effects, moved up with the bars / avec les barres
-        box = self.dm_layer.get_bounding_rect(min_alpha=8)       # the name of a DM, moved up as much but whole
-        if box.height:                                           # / le nom d'un DM, remonté pareil mais entier
-            screen.blit(self.dm_layer, (0, max(S(52) - S(150), S(2) - box.y)))
+        if self.dm_drawn:                                         # the name of a DM, moved up as much but whole
+            box = self.dm_layer.get_bounding_rect(min_alpha=8)   # / le nom d'un DM, remonté pareil mais entier
+            if box.height:
+                screen.blit(self.dm_layer, (0, max(S(52) - S(150), S(2) - box.y)))
         self.inputs_strip = True
         try:
             for job in self.plain_jobs:
@@ -1229,8 +1262,10 @@ class HDRenderer:
                 health = _num(vals.get("health" if side == "p1" else "health_p2"))
                 if book:                          # every move of the fighter, the desperation moves on the side nobody plays
                     fx = (int(cx + gap), W - edge) if side == "p1" else (edge, int(cx - gap))
-                    free = (fx[0], fx[1], S(self.COMPACT_FRAME if self.fight_compact else 296), self.H - S(5)) if not other[0] else None
-                    args = (moves, side, dict(vals), game, name, x0, x1, S(352 - self.PLAIN_UP), self.H - S(5), now, lost, health)
+                    foot = self.H - S(self.COMPACT_FOOT if self.fight_compact else 5)
+                    top = S(self.COMPACT_FRAME if self.fight_compact else 352 - self.PLAIN_UP)
+                    free = (fx[0], fx[1], S(self.COMPACT_FRAME if self.fight_compact else 296), foot) if not other[0] else None
+                    args = (moves, side, dict(vals), game, name, x0, x1, top, foot, now, lost, health)
                     head = ZoomedHD(self, 1.0, tall=True)
                     self.plain_jobs.append(lambda scr, a=args, b=head, f=free, c=side_color(side): draw_book(self, b, scr, *a, free=f, color=c))
                 elif small and not spec:          # without the stage: drawn after, bigger, in the room gained

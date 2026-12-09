@@ -589,6 +589,9 @@ def _icon(moves, key, make):
     return s
 
 
+AA = 4              # the arrows and the buttons are drawn this many times bigger, then brought down (smooth edges)
+
+
 def arrow(hd, surf, cx, cy, r, d, col, alpha=255, moves=None):
     """A direction of the stick: a white arrow in a dark disc, its ring coloured. / Une flèche dans un disque sombre."""
     pg = hd.pg
@@ -597,17 +600,18 @@ def arrow(hd, surf, cx, cy, r, d, col, alpha=255, moves=None):
     def make():
         dx, dy = VEC[d]
         a = math.atan2(dy, dx)
-        tmp = pg.Surface((2 * r + 4, 2 * r + 4), pg.SRCALPHA)
-        pg.draw.circle(tmp, (16, 20, 34, 235), (c, c), r)
-        pg.draw.circle(tmp, (*col, 255), (c, c), r, max(2, hd.S(2)))
+        q = AA                                                    # drawn bigger then brought down: smooth edges
+        big = pg.Surface(((2 * r + 4) * q, (2 * r + 4) * q), pg.SRCALPHA)   # / dessiné en grand puis réduit : bords lisses
+        pg.draw.circle(big, (16, 20, 34, 235), (c * q, c * q), r * q)
+        pg.draw.circle(big, (*col, 255), (c * q, c * q), r * q, max(2, hd.S(2)) * q)
         L, w, hw, hl = r * 0.62, r * 0.20, r * 0.42, r * 0.48
         ca, sa = math.cos(a), math.sin(a)
 
         def P(u, v):
-            return (c + u * ca - v * sa, c + u * sa + v * ca)
-        pg.draw.polygon(tmp, (*WHITE, 255), [P(-L, -w), P(L - hl, -w), P(L - hl, -hw), P(L, 0), P(L - hl, hw), P(L - hl, w),
+            return ((c + u * ca - v * sa) * q, (c + u * sa + v * ca) * q)
+        pg.draw.polygon(big, (*WHITE, 255), [P(-L, -w), P(L - hl, -w), P(L - hl, -hw), P(L, 0), P(L - hl, hw), P(L - hl, w),
                                              P(-L, w)])
-        return tmp
+        return pg.transform.smoothscale(big, (2 * r + 4, 2 * r + 4))
     tmp = _icon(moves, ("a", d, col, r), make) if moves is not None else make()
     tmp.set_alpha(alpha)
     surf.blit(tmp, (int(cx - c), int(cy - c)))
@@ -621,13 +625,15 @@ def button(hd, surf, cx, cy, r, letter, names, alpha=255, moves=None):
 
     def make():
         col = BTN_COL[letter]
-        tmp = pg.Surface((2 * r + 4, 2 * r + 4), pg.SRCALPHA)
-        pg.draw.circle(tmp, (*col, 255), (c, c), r)
-        pg.draw.circle(tmp, (255, 255, 255, 200), (c, c), r, max(2, hd.S(2)))
+        q = AA                                                    # drawn bigger then brought down: smooth edges
+        big = pg.Surface(((2 * r + 4) * q, (2 * r + 4) * q), pg.SRCALPHA)   # / dessiné en grand puis réduit : bords lisses
+        pg.draw.circle(big, (*col, 255), (c * q, c * q), r * q)
+        pg.draw.circle(big, (255, 255, 255, 200), (c * q, c * q), r * q, max(2, hd.S(2)) * q)
         shine = tuple(int(x + (255 - x) * 0.35) for x in col)          # drawn opaque: pygame does not blend here
-        pg.draw.circle(tmp, (*shine, 255), (c - r * 0.3, c - r * 0.38), r * 0.28)
+        pg.draw.circle(big, (*shine, 255), ((c - r * 0.3) * q, (c - r * 0.38) * q), r * 0.28 * q)
+        tmp = pg.transform.smoothscale(big, (2 * r + 4, 2 * r + 4))
         ink = (40, 30, 0) if letter == "B" else WHITE
-        t = hd.text(label, "black", int(r * (1.25 if len(label) == 1 else 0.92)), ink, glow=0)
+        t = hd.text(label, "black", int(r * (1.25 if len(label) == 1 else 1.0)), ink, glow=0)
         hd.put(tmp, t, c, c + 1, "center", "middle")
         return tmp
     tmp = _icon(moves, ("b", letter, label, r), make) if moves is not None else make()
