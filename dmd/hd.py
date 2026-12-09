@@ -176,6 +176,7 @@ class HDRenderer:
         self.fight_pad = os.environ.get("ARCADEDMD_FIGHT_PAD") == "1"   # trial: the stick and buttons in the middle (hd_pad)
         self.fight_compact = os.environ.get("ARCADEDMD_FIGHT_COMPACT") == "1"   # trial: _fight_compact
         self.inputs_strip = False
+        self.fx_layer = None
         self.plain_buf = None
         self.plain_jobs = []
         self.compact_sides, self.compact_game = [], {}
@@ -939,55 +940,95 @@ class HDRenderer:
         self.compact_sides = []
         target = self.fight.begin(body, now)
         kind = self.draw_fight(target, eng, vals, logo, now, part="body")
+        if kind is None and self.fight_compact and self.compact_sides:   # trial: the effects on a layer of their own
+            if self.fx_layer is None or self.fx_layer.get_size() != screen.get_size():
+                self.fx_layer = pg.Surface(screen.get_size(), pg.SRCALPHA)
+            self.fx_layer.fill((0, 0, 0, 0))
+            self.fight.front(self.fx_layer, now)
+            screen.fill((0, 0, 0))
+            self._fight_compact(screen, target, now)
+            return
         self.fight.end(body, target, now)
         screen.fill((0, 0, 0))
         if kind is not None:                                  # nobody plays, or no list of moves: as it is / tel quel
             screen.blit(body, (0, 0))
             return
-        if self.fight_compact and self.compact_sides:
-            self._fight_compact(screen, body, now)
-            return
         screen.blit(body, (0, -self.S(self.PLAIN_UP)))
         for job in self.plain_jobs:
             job(screen)
 
-    COMPACT = 0.82                 # trial: the top of the fight screen, smaller / le haut de l'écran, plus petit
+    COMPACT_GAP = 128              # trial: the books reach this close to the middle / les carnets jusque-là du milieu
 
     def _fight_compact(self, screen, body, now):
-        """Trial (ARCADEDMD_FIGHT_COMPACT=1), where a player has his book of moves. The scores, the bars, the timer and
-        the names are drawn a little smaller and higher, which leaves under the names a line for the buttons pressed.
-        The credits and the wins, narrower, come down to the top of the books.
-        / Essai, là où un joueur a son carnet de coups. Les scores, les barres, le chrono et les noms un peu plus petits
-        et plus haut, ce qui laisse sous les noms une ligne pour les touches appuyées. Les crédits et les victoires, plus
-        étroits, descendent au haut des carnets."""
+        """Trial (ARCADEDMD_FIGHT_COMPACT=1), where a player has his book of moves. The top of the fight screen is laid
+        out again from the picture drawn, closer together: the scores smaller and between the top and the bars, the bars
+        as wide as before, the names a little smaller under them, the timer and the logo a little smaller in the middle.
+        That leaves under the names a line for the buttons pressed. The credits and the wins, narrower, come down to the
+        top of the books, which are wider.
+        / Essai, là où un joueur a son carnet de coups. Le haut de l'écran de combat est reposé plus serré à partir de
+        l'image dessinée : les scores plus petits entre le haut et les barres, les barres aussi larges qu'avant, les
+        noms un peu plus petits dessous, le chrono et le logo un peu plus petits au milieu. Ça laisse sous les noms une
+        ligne pour les touches appuyées. Les crédits et les victoires, plus étroits, descendent au haut des carnets,
+        plus larges."""
         pg, S, W = self.pg, self.S, self.W
         cx = W // 2
-        mid = (cx - S(170), S(305), S(340), self.H - S(305))     # the credits and the wins / les crédits et les victoires
-        top = body.subsurface((0, S(80), W, S(262))).copy()       # the scores down to the names / des scores aux noms
-        pg.draw.rect(top, (0, 0, 0), (mid[0], mid[1] - S(80), mid[2], S(60)))
-        z = self.COMPACT
-        tw, th = int(W * z), int(top.get_height() * z)
-        screen.blit(pg.transform.smoothscale(top, (tw, th)), ((W - tw) // 2, S(8)))
-        piece = body.subsurface(mid).copy()
-        k = 0.8
-        pw, ph = int(mid[2] * k), int(mid[3] * k)
-        screen.blit(pg.transform.smoothscale(piece, (pw, ph)), (cx - pw // 2, S(262)))
+        sm = pg.transform.smoothscale
+
+        def piece(x, y, w, h, k, to_x, to_y, anchor):
+            """A part of the picture drawn, scaled by k and put down. / Une partie de l'image, à l'échelle k, posée."""
+            src = body.subsurface((x, y, w, h)).copy()
+            pw, ph = max(1, int(w * k)), max(1, int(h * k))
+            px = to_x if anchor == "left" else to_x - pw if anchor == "right" else to_x - pw // 2
+            screen.blit(sm(src, (pw, ph)) if k != 1 else src, (int(px), int(to_y)))
+            return ph
+
+        side_w = cx - S(160)                                      # the sides, the bars reach this far / les côtés
+        # the scores (and PRESS START), smaller, between the top and the bars / les scores, entre le haut et les barres
+        logo_w = S(300)
+        piece(S(20), S(80), cx - logo_w - S(20), S(56), 0.78, S(30), S(10), "left")
+        piece(cx + logo_w, S(80), cx - logo_w - S(20), S(56), 0.78, W - S(30), S(10), "right")
+        piece(cx - logo_w, S(80), 2 * logo_w, S(58), 0.8, cx, S(4), "center")
+        # the bars as they are, full width / les barres telles quelles, toute la largeur
+        piece(0, S(150), side_w, S(86), 1.0, 0, S(52), "left")
+        piece(W - side_w, S(150), side_w, S(86), 1.0, W, S(52), "right")
+        # the names and teams, a little smaller, under the bars; the middle (timer, credits) left out
+        # les noms et les équipes, un peu plus petits, sous les barres ; le milieu laissé de côté
+        names = body.subsurface((0, S(256), W, S(86))).copy()
+        pg.draw.rect(names, (0, 0, 0), (cx - S(110), 0, S(220), S(314) - S(256)))
+        pg.draw.rect(names, (0, 0, 0), (cx - S(175), S(314) - S(256), S(350), S(86)))
+        k = 0.84
+        lw, nh = int(cx * k), int(names.get_height() * k)
+        screen.blit(sm(names.subsurface((0, 0, cx, names.get_height())), (lw, nh)), (S(6), S(140)))
+        screen.blit(sm(names.subsurface((cx, 0, W - cx, names.get_height())), (int((W - cx) * k), nh)),
+                    (W - S(6) - int((W - cx) * k), S(140)))
+        # the timer and the logo, a little smaller, in the middle / le chrono et le logo, un peu plus petits, au milieu
+        top_mid = body.subsurface((cx - S(160), S(138), S(320), S(176))).copy()
+        piece_w = int(S(320) * 0.8)
+        screen.blit(sm(top_mid, (piece_w, int(S(176) * 0.8))), (cx - piece_w // 2, S(52)))
+        # the credits and the wins, narrower, down to the top of the books / plus étroits, au haut des carnets
+        mid = (cx - S(170), S(314), S(340), self.H - S(314))
+        src = body.subsurface(mid).copy()
+        kk = 0.72
+        pw, ph = int(mid[2] * kk), int(mid[3] * kk)
+        screen.blit(sm(src, (pw, ph)), (cx - pw // 2, S(262)))
+        screen.blit(self.fx_layer, (0, S(52) - S(150)))           # the effects, moved up with the bars / avec les barres
         self.inputs_strip = True
         try:
             for job in self.plain_jobs:
                 job(screen)
         finally:
             self.inputs_strip = False
-        y = S(8) + th + S(16)                                     # the buttons pressed, under each player's name
+        y = S(140) + nh + S(14)                                   # the buttons pressed, under each player's name
         for side in self.compact_sides:
             sd = self.fight.moves.sides.get(side)
             game = self.compact_game
-            names = game.get("buttons") if isinstance(game.get("buttons"), dict) else {}
-            xa, xb = (S(40), cx - S(190)) if side == "p1" else (cx + S(190), W - S(40))
+            names_b = game.get("buttons") if isinstance(game.get("buttons"), dict) else {}
+            xa, xb = (S(40), cx - S(140)) if side == "p1" else (cx + S(140), W - S(40))
             clip = screen.get_clip()
             screen.set_clip((xa - S(10), y - S(26), xb - xa + S(20), S(52)))   # the slide stays in its line
-            draw_inputs(self, screen, self.fight.moves, sd, names, xa, xb, y, now, r=S(16))
+            draw_inputs(self, screen, self.fight.moves, sd, names_b, xa, xb, y, now, r=S(16))
             screen.set_clip(clip)
+        self.fight.fx.draw_flash(screen)                          # the flash over the whole screen / le flash sur tout
 
     def draw_fight(self, screen, eng, vals, logo, now, part=None):
         """part "body" (_fight_plain, the fights without their stage): the top row small, lower by what the picture is
@@ -1146,11 +1187,12 @@ class HDRenderer:
                         self.draw_team_line(screen, team, S(40) + tw + S(40) + nw + S(30), int(cx - S(176)), S(318), side)
                     else:
                         self.draw_team_line(screen, team, W - S(40) - tw - S(40) - nw - S(30), int(cx + S(176)), S(318), side)
-                x0, x1 = (S(36), int(cx - S(176))) if side == "p1" else (int(cx + S(176)), W - S(36))
+                gap = S(self.COMPACT_GAP if self.fight_compact and book else 176)   # trial: the books wider
+                x0, x1 = (S(36), int(cx - gap)) if side == "p1" else (int(cx + gap), W - S(36))
                 lost = sum(1 for _, st in team if st == "done") if team else _num(vals.get(f"_{side}_lost"))
                 health = _num(vals.get("health" if side == "p1" else "health_p2"))
                 if book:                          # every move of the fighter, the desperation moves on the side nobody plays
-                    fx = (int(cx + S(176)), W - S(36)) if side == "p1" else (S(36), int(cx - S(176)))
+                    fx = (int(cx + gap), W - S(36)) if side == "p1" else (S(36), int(cx - gap))
                     free = (fx[0], fx[1], S(296), self.H - S(5)) if not other[0] else None
                     args = (moves, side, dict(vals), game, name, x0, x1, S(352 - self.PLAIN_UP), self.H - S(5), now, lost, health)
                     head = ZoomedHD(self, 1.0, tall=True)

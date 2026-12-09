@@ -1180,6 +1180,18 @@ class FightFX:
             self.rays = self.hd._surf(Image.merge("RGB", (m, m.point(lambda v: v * 9 // 10), m.point(lambda v: v * 7 // 10))))
         return self.rays
 
+    def front(self, layer, now):
+        """Trial (hd._fight_compact): the effects drawn over the fight screen, on a layer of their own.
+        / Essai : les effets dessinés par-dessus l'écran de combat, sur un calque à part."""
+        if not getattr(self, "idle", False):
+            self._danger(layer, now)
+        self.fx.draw(layer, "front")
+        self.dm.draw(layer, now)
+        self._next_fighter(layer, now)
+        self._banners(layer, now)
+        if self.warm and len(self.fx.parts) < 60:
+            self._warm_step(0.004)
+
     def end(self, screen, target, now):
         if not getattr(self, "idle", False):                         # no health bar on the attract screen
             self._danger(target, now)
