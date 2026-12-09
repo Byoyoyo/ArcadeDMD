@@ -48,6 +48,7 @@ from .hd_mercs import SCENES as _SCENES_MERCS
 from .hd_squad import SCENES as _SCENES_SQUAD
 from .hd_moves import draw_panel, draw_wins
 from .hd_book import draw_book
+from .hd_pad import draw_pad
 from .hd_specials import draw_specials, fighter_rows, hyper_rows, power_label, timer_name
 from .hd_mslug import MetalSlugScene, family
 from .i18n import tr
@@ -172,6 +173,7 @@ class HDRenderer:
         book = os.environ.get("ARCADEDMD_FIGHT_BOOK")
         self.fight_book = book == "1" if book in ("0", "1") else (cfg or {}).get("fight_book") is not False
         self.book_k, self.book_w, self.book_lay = {}, {}, {}
+        self.fight_pad = os.environ.get("ARCADEDMD_FIGHT_PAD") == "1"   # trial: the stick and buttons in the middle (hd_pad)
         self.plain_buf = None
         self.plain_jobs = []
         self.intro_serial = 0         # game logo when a game starts (the engine counts the starts)
@@ -1059,6 +1061,16 @@ class HDRenderer:
             # 1.41: without the stage, the book of the fighter's moves in place of that panel / le carnet de ses coups
             book = bool(small and self.fight_book and panel and moves.rows(game, name))
             who[side] = (human, name, team, panel, spec, book)
+        if small and self.fight_pad and moves is not None:   # trial: the players' panels in the middle / au milieu
+            players = [s for s in ("p1", "p2") if who[s][0] and who[s][3]]
+            players = players if len(players) == 1 else []       # with two players the wins take the middle
+            y0, y1 = S(304), self.H - S(6)
+            for i, s in enumerate(players):
+                xa = cx - S(172) + (S(172) * i if len(players) == 2 else 0)
+                xb = xa + (S(172) if len(players) == 2 else S(344))
+                job = (lambda scr, s=s, a=xa, b=xb, n=who[s][1], two=len(players) == 2:
+                       draw_pad(self, scr, moves, s, game, n, a, b, y0, y1, now, small=two))
+                self.plain_jobs.append(job)
         for side in ("p1", "p2"):
             human, name, team, panel, spec, book = who[side]
             other = who["p2" if side == "p1" else "p1"]
