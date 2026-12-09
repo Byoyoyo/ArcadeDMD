@@ -113,7 +113,7 @@ def _columns(hd, cards, room, height):
                 continue
             if stacked:
                 ch = min(S(56), height / per)
-                nf, r0 = max(S(11), min(S(21), int(ch * 0.36))), min(S(17), int(ch * 0.30))
+                nf, r0 = max(S(11), min(S(21), int(ch * 0.38))), min(S(17), int(ch * 0.30))
             else:
                 ch = min(S(40), height / per)
                 nf, r0 = max(S(11), min(S(20), int(ch * 0.62))), min(S(15), int(ch * 0.42))
