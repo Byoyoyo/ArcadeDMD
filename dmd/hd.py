@@ -174,7 +174,7 @@ class HDRenderer:
         self.fight_book = book == "1" if book in ("0", "1") else (cfg or {}).get("fight_book") is not False
         self.book_k, self.book_w, self.book_lay = {}, {}, {}
         self.fight_pad = os.environ.get("ARCADEDMD_FIGHT_PAD") == "1"   # trial: the stick and buttons in the middle (hd_pad)
-        self.fight_compact = os.environ.get("ARCADEDMD_FIGHT_COMPACT") == "1"   # trial: _fight_compact
+        self.fight_compact = os.environ.get("ARCADEDMD_FIGHT_COMPACT") != "0"   # test: _fight_compact, on with the book
         self.inputs_strip = False
         self.fx_layer = self.dm_layer = None
         self.plain_buf = None
