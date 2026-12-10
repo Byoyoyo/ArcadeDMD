@@ -182,13 +182,12 @@ class HDRenderer:
         self.fight_pad = os.environ.get("ARCADEDMD_FIGHT_PAD") == "1"   # trial: the stick and buttons in the middle (hd_pad)
         self.fight_compact = os.environ.get("ARCADEDMD_FIGHT_COMPACT") != "0"   # test: _fight_compact, on with the book
         self.inputs_strip = False
-        self.fx_layer = self.dm_layer = None
-        self.dm_drawn = True
+        self.fx_sheet = self.wins_buf = None
         self.compact_kept = {}
         self.plain_buf = None
         self.plain_jobs = []
         self.compact_sides, self.compact_game, self.compact_names, self.compact_wins = [], {}, {}, False
-        self.compact_on = False
+        self.compact_on = self.compact_both = False
         self.intro_serial = 0         # game logo when a game starts (the engine counts the starts)
         self.intro_t0 = None
         self.intro_len = 2.6
@@ -959,20 +958,8 @@ class HDRenderer:
             self.plain_jobs, self.compact_sides = [], []
             target = self.fight.begin(body, now)
             kind = self.draw_fight(target, eng, vals, logo, now, part="body")
-        if kind is None and self.fight_compact and self.compact_on:  # trial: the effects on a layer of their own
+        if kind is None and self.fight_compact and self.compact_on:  # trial: the tighter screen, the effects over it
             try:
-                if self.fx_layer is None or self.fx_layer.get_size() != screen.get_size():
-                    self.fx_layer = pg.Surface(screen.get_size(), pg.SRCALPHA)
-                self.fx_layer.fill((0, 0, 0, 0))
-                if self.dm_layer is None or self.dm_layer.get_size() != screen.get_size():
-                    self.dm_layer = pg.Surface(screen.get_size(), pg.SRCALPHA)
-                    self.dm_drawn = True
-                if self.dm_drawn:                                 # cleared only once something was drawn on it
-                    self.dm_layer.fill((0, 0, 0, 0))              # / effacé seulement après un dessin
-                dmo = self.fight.dm                               # a DM under way or just over / un DM en cours ou fini
-                self.dm_drawn = (any(now < dmo.end(d) + 2.0 for d in dmo.on.values())
-                                 or any(now - h[0] < 2.0 for h in getattr(dmo, "hits", {}).values()))
-                self.fight.front(self.fx_layer, now, self.dm_layer)
                 screen.fill((0, 0, 0))
                 self._fight_compact(screen, target, now)
                 return
@@ -1014,6 +1001,8 @@ class HDRenderer:
     COMPACT_EDGE = 12              # and this close to the sides / et jusque-là des bords
     COMPACT_FRAME = 266            # the top of their frame / le haut de leur cadre
     COMPACT_FOOT = 15              # and how far their bottom stays from the bottom of the screen / et leur bas du bas
+    COMPACT_VEIL = 150             # how dark the top goes under ROUND 1 and FIGHT ! (215 in 1.41) / le voile sous les mots
+    COMPACT_DM = 51                # the name of a DM on its bar: that much lower than the bars' move up, its top kept in
 
     def _fight_compact(self, screen, body, now):
         """Trial (ARCADEDMD_FIGHT_COMPACT=1), where a player has his book of moves. The top of the fight screen is laid
@@ -1097,13 +1086,16 @@ class HDRenderer:
         pw, ph = int(cred.get_width() * kk), int(cred.get_height() * kk)
         screen.blit(sm(cred, (pw, ph), "credits"), (cx - pw // 2, S(self.COMPACT_FRAME)))
         low = S(self.COMPACT_FRAME) + ph
-        if len(self.compact_sides) == 2 or (self.compact_wins and len(self.compact_sides) != 1):
-            wins = body.subsurface((cx - S(170), S(390), S(340), self.H - S(390)))   # the wins, half way between
-            w0, w1 = lit_rows(wins, "wins") or (0, wins.get_height() - 1)  # the credits and the bottom / à mi-chemin
-            wins = wins.subsurface((0, w0, wins.get_width(), w1 - w0 + 1))
-            ww, wh = int(wins.get_width() * kk), int(wins.get_height() * kk)
-            screen.blit(sm(wins, (ww, wh), "wins"), (cx - ww // 2, (low + self.H) // 2 - wh // 2))
-        elif len(self.compact_sides) == 1:                        # alone: the stick and the buttons / seul : la manette
+        if self.compact_wins:                                     # the wins, half way between the credits and the bottom,
+            bw, bh = S(350), S(124)                               # drawn whole on their own (their frame lost its top
+            if self.wins_buf is None or self.wins_buf.get_size() != (bw, bh):   # line to the credits, 1.41 test 8)
+                self.wins_buf = pg.Surface((bw, bh), 0, screen)   # / les victoires, dessinées entières à part
+            self.wins_buf.fill((0, 0, 0))
+            fw = self.fight
+            draw_wins(self, self.wins_buf, fw.moves, fw.wins["p1"], fw.wins["p2"], bw // 2, bh // 2, now, fw.win_pop)
+            ww, wh = int(bw * kk), int(bh * kk)
+            screen.blit(sm(self.wins_buf, (ww, wh), "wins"), (cx - ww // 2, (low + self.H) // 2 - wh // 2))
+        elif len(self.compact_sides) == 1 and not self.compact_both:   # alone: the stick and the buttons / seul : la manette
             s1 = self.compact_sides[0]
             self.plain_jobs.append(lambda scr, s1=s1, y=low: draw_pad(self, scr, self.fight.moves, s1, self.compact_game,
                                                                      self.compact_names.get(s1), cx - S(126), cx + S(126),
@@ -1123,14 +1115,50 @@ class HDRenderer:
             screen.set_clip((xa - S(10), y - S(26), xb - xa + S(20), S(52)))   # the slide stays in its line
             draw_inputs(self, screen, self.fight.moves, sd, names_b, xa, xb, y, now, r=S(16))
             screen.set_clip(clip)
-        # the effects, the banners and the name of a DM in front of the books, as over the stage (1.41 test 7)
-        # / les effets, les bandeaux et le nom d'un DM devant les carnets, comme sur le décor
-        screen.blit(self.fx_layer, (0, S(52) - S(150)))           # moved up with the bars / remontés avec les barres
-        if self.dm_drawn:                                         # the name of a DM, moved up as much but whole
-            box = self.dm_layer.get_bounding_rect(min_alpha=8)   # / le nom d'un DM, remonté pareil mais entier
-            if box.height:
-                screen.blit(self.dm_layer, (0, max(S(52) - S(150), S(2) - box.y)))
-        self.fight.fx.draw_flash(screen)                          # the flash over the whole screen / le flash sur tout
+        # The effects, the banners and the name of a DM in front of the books, drawn straight onto the picture as on
+        # the screen of 1.41: on a layer with a transparency of its own, every veil came out opaque and the bars
+        # vanished under ROUND 1 and FIGHT ! (1.41 test 8). They are drawn where 1.41 draws them, the picture laid
+        # lower by what the bars moved up (_over).
+        # / Les effets, les bandeaux et le nom d'un DM devant les carnets, dessinés droit sur l'image comme dans la
+        # 1.41 : sur un calque transparent, chaque voile sortait opaque et les barres disparaissaient sous ROUND 1.
+        f = self.fight
+        up = S(150) - S(52)                                       # the bars moved up by that / les barres remontées d'autant
+        f.slam_veil = (up, S(self.COMPACT_FRAME - 18), self.COMPACT_VEIL)   # a big word: the whole top a little darker
+        try:
+            if any(now < f.dm.end(d) + 0.5 for d in f.dm.on.values()):
+                # the name of a DM: in the middle of the whole screen, then on its way to its bar, its top kept in
+                # / le nom d'un DM : au milieu de tout l'écran, puis en route vers sa barre, le haut gardé à l'écran
+                self._over(screen, up, lambda sheet: f.front(sheet, now, "under"))
+                off = int(S(self.COMPACT_DM) * f.dm.lift(now))
+                f.dm.bar_dy = off - up
+                self._over(screen, off, lambda sheet: f.dm.draw(sheet, now))
+                self._over(screen, up, lambda sheet: f.front(sheet, now, "over"))
+            else:
+                def both(sheet):
+                    f.front(sheet, now, "under")
+                    f.dm.draw(sheet, now)
+                    f.front(sheet, now, "over")
+                self._over(screen, up, both)
+        finally:
+            f.slam_veil, f.dm.bar_dy = None, 0
+        f.fx.draw_flash(screen)                                   # the flash over the whole screen / le flash sur tout
+
+    def _over(self, screen, off, draw):
+        """draw(sheet) with the picture laid off px lower on a taller sheet, then brought back: what 1.41 draws over the
+        fight lands where the tighter screen moved the bars, and what goes over the top of the screen is cut.
+        / draw(feuille), l'image posée off px plus bas sur une feuille plus haute, puis ramenée."""
+        if off <= 0:
+            draw(screen)
+            return
+        pg, W, H = self.pg, self.W, self.H
+        size = (W, H + self.S(160))
+        sheet = self.fx_sheet
+        if sheet is None or sheet.get_size() != size:
+            sheet = self.fx_sheet = pg.Surface(size, 0, screen)
+        sheet.fill((0, 0, 0), (0, 0, W, off))
+        sheet.blit(screen, (0, off))
+        draw(sheet)
+        screen.blit(sheet, (0, 0), (0, off, W, H))
 
     def draw_fight(self, screen, eng, vals, logo, now, part=None):
         """part "body" (_fight_plain, the fights without their stage): the top row small, lower by what the picture is
@@ -1255,7 +1283,7 @@ class HDRenderer:
         self.compact_on = bool(small and self.fight_book)
         self.compact_game = game
         self.compact_names = {s: who[s][1] for s in ("p1", "p2")}
-        self.compact_wins = p1_in and p2_in
+        self.compact_wins, self.compact_both = False, bool(p1_in and p2_in)
         if small and self.fight_pad and moves is not None:   # trial: the players' panels in the middle / au milieu
             players = [s for s in ("p1", "p2") if who[s][0] and who[s][3]]
             players = players if len(players) == 1 else []       # with two players the wins take the middle
@@ -1356,7 +1384,10 @@ class HDRenderer:
         if f is not None and f.vs_on() and _num(vals.get("_p1_lost")) is not None:
             # two humans in a game of teams: the matches each one won, under the credits (1.32, as in Puzzle Bobble)
             # deux humains dans un jeu d'équipes : les matchs gagnés par chacun, sous les crédits
-            draw_wins(self, screen, f.moves, f.wins["p1"], f.wins["p2"], cx, S(424 if small else 414), now, f.win_pop)
+            if self.fight_compact and self.compact_on:        # the tighter screen draws them itself, apart from the
+                self.compact_wins = True                      # credits: the two frames share their edge here
+            else:                                             # / l'écran serré les dessine lui-même, à part des crédits
+                draw_wins(self, screen, f.moves, f.wins["p1"], f.wins["p2"], cx, S(424 if small else 414), now, f.win_pop)
         return "flat" if flat else None
 
     def name_text(self, name, size, side="p1"):

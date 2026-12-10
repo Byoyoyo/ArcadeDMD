@@ -107,6 +107,7 @@ class DMShow:
         self.hd, self.pg, self.s = fight.hd, fight.pg, fight.s
         self.W, self.H = fight.W, fight.H
         self.imgs = {}
+        self.bar_dy = 0              # the health bars drawn that much off their usual place (the tighter fight screen)
         self.sparks_todo = []        # the pictures of the spark still to draw beforehand / les images de l'étincelle à faire
         self.reset()
 
@@ -276,9 +277,12 @@ class DMShow:
         return img
 
     def _dark(self):
+        """The veil over the whole screen, taller than it: the tighter fight screen draws a name on its way to its bar
+        a little lower than the screen. / Le voile sur tout l'écran, plus haut que lui pour l'écran serré."""
         img = self.imgs.get("dark")
-        if img is None or img.get_size() != (self.W, self.H):
-            img = self.pg.Surface((self.W, self.H)).convert()
+        tall = self.H + int(120 * self.s)
+        if img is None or img.get_size() != (self.W, tall):
+            img = self.pg.Surface((self.W, tall)).convert()
             img.fill((0, 0, 0))
             self.imgs["dark"] = img
         return img
@@ -327,6 +331,17 @@ class DMShow:
         self._plate(int(w - S(20)), S(92))
         self.imgs[("t", n)] = True
 
+    def lift(self, now):
+        """Where the names are between the middle of the screen and their health bars: 0 while one holds the whole
+        marquee, up to 1 as it flies to its bar, 1 once there (or with none). The tighter fight screen moves the
+        picture by it. / Où en sont les noms entre le milieu de l'écran et leur barre : 0 au milieu, 1 sur la barre."""
+        k = 1.0
+        for d in self.on.values():
+            if d["full"] and now >= d["t"] and now < self.end(d) + FADE:
+                t_fly = d["fly"] if d["fly"] is not None else d["t"] + FULL
+                k = min(k, _ease((now - t_fly) / (0.2 if d["fly"] is not None else FLY)))
+        return k
+
     def draw(self, screen, now):
         """Over the scene, under the banners (K.O., WIN). / Par-dessus la scène, sous les bandeaux."""
         if (self.todo or self.sparks_todo) and not any(now < self.end(d) + FADE for d in self.on.values()):
@@ -346,7 +361,8 @@ class DMShow:
                 if lv > 0:
                     x, y, w, hh = self.f.geom()[victim]
                     pad = int(40 * self.s)
-                    screen.blit(self.f._danger_img(victim, lv), (x - pad, y - pad), special_flags=self.pg.BLEND_RGB_ADD)
+                    screen.blit(self.f._danger_img(victim, lv), (x - pad, y - pad + self.bar_dy),
+                                special_flags=self.pg.BLEND_RGB_ADD)
         full = [(s, d) for s, d in self.on.items() if d["full"] and now - d["t"] < FULL and d["fly"] is None
                 and now < self.end(d) and d["ko"] is None]
         if full:                                                  # the whole marquee / tout le fronton

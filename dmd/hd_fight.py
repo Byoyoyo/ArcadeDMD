@@ -226,6 +226,7 @@ class FightFX:
         # 1.31, the rounds of a King of Fighters match / les rounds d'un match de King of Fighters
         self.round_v = None                        # the round of the match read in the game, from 0 / le round du match
         self.round_show = -99.0                     # when ROUND n shows, before FIGHT ! / quand ROUND n s'affiche
+        self.slam_veil = None                       # the veil of a big word, set by the tighter fight screen (trial)
         self.round_sub = ""                        # the place of a new match under its first round / le lieu sous ROUND 1
         self.place_next = ""                       # the place of the match to come / le lieu du match qui vient
         self.ko_side = None                        # (loser, t): K.O. in red on its half / K.O. en rouge de son côté
@@ -1180,17 +1181,21 @@ class FightFX:
             self.rays = self.hd._surf(Image.merge("RGB", (m, m.point(lambda v: v * 9 // 10), m.point(lambda v: v * 7 // 10))))
         return self.rays
 
-    def front(self, layer, now, dm_layer=None):
-        """Trial (hd._fight_compact): the effects drawn over the fight screen, on a layer of their own.
-        / Essai : les effets dessinés par-dessus l'écran de combat, sur un calque à part."""
-        if not getattr(self, "idle", False):
-            self._danger(layer, now)
-        self.fx.draw(layer, "front")
-        self.dm.draw(dm_layer if dm_layer is not None else layer, now)   # the name of a DM, on its own layer if given
-        self._next_fighter(layer, now)
-        self._banners(layer, now)
-        if self.warm and len(self.fx.parts) < 60:
-            self._warm_step(0.004)
+    def front(self, screen, now, part=None):
+        """Trial (hd._fight_compact): what end() draws over the fight, without the name of a desperation move, which
+        the tighter screen places itself. part "under": what goes under that name (a bar in danger, the effects),
+        "over": what goes over it (the next fighter, the banners), None: both.
+        / Essai : ce que end() dessine par-dessus le combat, sans le nom d'un coup désespéré, que l'écran serré place
+        lui-même. "under" : ce qui passe sous ce nom, "over" : ce qui passe dessus, None : les deux."""
+        if part != "over":
+            if not getattr(self, "idle", False):
+                self._danger(screen, now)
+            self.fx.draw(screen, "front")
+        if part != "under":
+            self._next_fighter(screen, now)
+            self._banners(screen, now)
+            if self.warm and len(self.fx.parts) < 60:
+                self._warm_step(0.004)
 
     def end(self, screen, target, now):
         if not getattr(self, "idle", False):                         # no health bar on the attract screen
@@ -1245,11 +1250,36 @@ class FightFX:
         start = max(1.2, min(2.4, W * 0.96 / max(1, hd.text_width(text, "stencil", S(size)))))
         scale = start - (start - 1.0) * min(1.0, k / 0.16)
         alpha = 1.0 if k < dur - 0.25 else max(0.0, (dur - k) / 0.25)
-        bar = self.pg.Surface((W, S(130))).convert()
-        bar.fill((0, 0, 0))
-        bar.set_alpha(int(215 * alpha))
-        screen.blit(bar, (0, S(y - 65)))
+        if self.slam_veil is not None:                            # the tighter fight screen: its own, lighter veil
+            self._veil(screen, alpha)
+        else:
+            bar = self.pg.Surface((W, S(130))).convert()
+            bar.fill((0, 0, 0))
+            bar.set_alpha(int(215 * alpha))
+            screen.blit(bar, (0, S(y - 65)))
         hd.put(screen, hd.text(text, "stencil", S(size), color, glow=0.8), W / 2, S(y), "center", "middle", scale=scale, alpha=alpha)
+
+    def _veil(self, screen, alpha):
+        """The veil of the tighter fight screen under a big word, slam_veil = (its top, its height, how dark): the
+        bars and the names stay seen through it, the middle darker so that the timer does not show through the word.
+        / Le voile de l'écran serré sous un grand mot : les barres et les noms restent visibles au travers, le milieu
+        plus sombre pour que le chrono ne perce pas sous le mot."""
+        top, tall, dim = self.slam_veil
+        S, W = self.hd.S, self.W
+        key = ("veil", W, tall, dim)
+        veil = self.bands.get(key)
+        if veil is None:
+            row = self.pg.Surface((W, 1), self.pg.SRCALPHA)
+            full, soft = S(110), S(240)                           # dark to this far from the middle, then easing out
+            for x in range(W):
+                d = abs(x - W / 2)
+                g = 1.0 if d <= full else max(0.0, 1 - (d - full) / (soft - full))
+                g = g * g * (3 - 2 * g)
+                row.set_at((x, 0), (0, 0, 0, int(dim + (228 - dim) * g)))
+            veil = self.bands[key] = self.pg.transform.scale(row, (W, tall))
+        veil.set_alpha(int(255 * alpha))
+        screen.blit(veil, (0, top))
+        veil.set_alpha(255)
 
     def _slam_sub(self, screen, title, sub, color, t0, dur, now, alone=(96, 228)):
         """A banner with a line under it (STAGE 2 and its place, ROUND 1 and the place of the match). alone: size and
@@ -1321,9 +1351,12 @@ class FightFX:
             return
         hd, S, W = self.hd, self.hd.S, self.W
         alpha = 1.0 if k < dur - 0.3 else max(0.0, (dur - k) / 0.3)
-        band = self._band(W, S(190))
-        band.set_alpha(int(220 * alpha))
-        screen.blit(band, (0, S(140)))
+        if self.slam_veil is not None:                            # the tighter fight screen: its own, lighter veil
+            self._veil(screen, alpha)
+        else:
+            band = self._band(W, S(190))
+            band.set_alpha(int(220 * alpha))
+            screen.blit(band, (0, S(140)))
         title = tr(f"VICTOIRE {self.tag(win)}", f"{self.tag(win)} WINS")
         start = max(1.2, min(2.0, W * 0.9 / max(1, hd.text_width(title, "stencil", S(110)))))
         scale = start - (start - 1.0) * min(1.0, k / 0.18)

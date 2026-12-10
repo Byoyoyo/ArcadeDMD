@@ -158,6 +158,23 @@ def check_screen():
     assert lit(off[2], 1160, 1860, 340, 450) and not lit(off[2], 1500, 1890, 4, 44), "PRESS START big, none in the top row"
 
 
+def check_over():
+    """What the tighter fight screen draws over itself. Under FIGHT ! the health bars stay seen, darker: on a layer
+    with a transparency of its own the veil came out opaque and they vanished (1.41 test 8). And the frame of the
+    wins keeps its top line, which the credits took with them.
+    / Ce que l'écran serré dessine par-dessus lui-même : sous FIGHT ! les barres de vie restent visibles, plus
+    sombres, et le cadre des victoires garde son trait du haut, que les crédits emportaient."""
+    fight, = play("kof98", "kof98-20261109-174328.log", 26.0, (28.6,))
+    word = sum(1 for x in range(700, 1220, 4) for y in range(100, 190, 4) if sum(fight[2].get_at((x, y))[:3]) > 500)
+    assert word > 300, f"FIGHT ! is on the screen 28.6 s into the recorded game ({word})"
+    bar = [tuple(fight[2].get_at((x, 100))[:3]) for x in range(200, 600, 40)]
+    assert all(30 < c[1] < 150 for c in bar), f"the health bar seen through the veil under FIGHT !, darker ({bar[:2]})"
+    duo, = play("kof97", "kof97-20261109-131539.log", 297.0, (299.0,))
+    lines = [y for y in range(330, H) if sum(1 for x in range(830, 1090, 2) if sum(duo[2].get_at((x, y))[:3]) > 150) > 90]
+    edges = [y for k, y in enumerate(lines) if k == 0 or y - lines[k - 1] > 1]
+    assert len(edges) == 2, f"two players: the frame of the wins whole under the credits, its top line and its bottom one ({edges})"
+
+
 def check_gauge():
     """In the other fighting games a side shows the super gauge or the panel of its moves, which has its own gauge,
     never one over the other. The demo of Art of Fighting is played: the player has his panel, the other side its gauge.
@@ -247,6 +264,8 @@ def main():
     print(f"ok  layout ({n} fighters, the desperation moves at their widest for {most})")
     check_screen()
     print("ok  screen")
+    check_over()
+    print("ok  over")
     check_gauge()
     print("ok  gauge")
     check_pad()
