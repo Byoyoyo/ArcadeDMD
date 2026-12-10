@@ -188,6 +188,7 @@ class HDRenderer:
         self.plain_jobs = []
         self.compact_sides, self.compact_game, self.compact_names, self.compact_wins = [], {}, {}, False
         self.compact_on = self.compact_both = False
+        self.compact_teams, self.team_size = {}, {}
         self.intro_serial = 0         # game logo when a game starts (the engine counts the starts)
         self.intro_t0 = None
         self.intro_len = 2.6
@@ -1001,7 +1002,11 @@ class HDRenderer:
     COMPACT_EDGE = 12              # and this close to the sides / et jusque-là des bords
     COMPACT_FRAME = 266            # the top of their frame / le haut de leur cadre
     COMPACT_FOOT = 15              # and how far their bottom stays from the bottom of the screen / et leur bas du bas
-    COMPACT_VEIL = 150             # how dark the top goes under ROUND 1 and FIGHT ! (215 in 1.41) / le voile sous les mots
+    COMPACT_VEIL = 150             # how dark the screen goes under ROUND 1 and FIGHT ! (215 in 1.41) / le voile sous les mots
+    COMPACT_BIG = 1.75             # and how much bigger those words are, in the middle of the whole screen
+    COMPACT_TEAM = 22              # the team beside a name, the same size on both sides / l'équipe, même taille des deux côtés
+    COMPACT_TEAM_END = 132         # and how close to the middle it may come / et jusqu'où elle va vers le milieu
+    COMPACT_NAMES = 0.84           # the names under the bars, that much smaller / les noms sous les barres, réduits d'autant
     COMPACT_DM = 51                # the name of a DM on its bar: that much lower than the bars' move up, its top kept in
 
     def _fight_compact(self, screen, body, now):
@@ -1068,11 +1073,21 @@ class HDRenderer:
         names = body.subsurface((0, S(256), W, S(86))).copy()
         pg.draw.rect(names, (0, 0, 0), (cx - S(110), 0, S(220), S(314) - S(256)))
         pg.draw.rect(names, (0, 0, 0), (cx - S(175), S(314) - S(256), S(350), S(86)))
-        k = 0.84
+        k = self.COMPACT_NAMES
         lw, nh = int(cx * k), int(names.get_height() * k)
         screen.blit(sm(names.subsurface((0, 0, cx, names.get_height())), (lw, nh), "name1"), (S(6), S(140)))
         screen.blit(sm(names.subsurface((cx, 0, W - cx, names.get_height())), (int((W - cx) * k), nh), "name2"),
                     (W - S(6) - int((W - cx) * k), S(140)))
+        # the team beside each name, drawn here at the same size on both sides, as far as the timer
+        # / l'équipe à côté de chaque nom, dessinée ici à la même taille des deux côtés, jusqu'au chrono
+        ty = S(140) + int((S(318) - S(256)) * k)
+        for side, (team, start) in self.compact_teams.items():
+            if side == "p1":
+                self.draw_team_line(screen, team, S(6) + int(start * k), cx - S(self.COMPACT_TEAM_END), ty, side,
+                                    S(self.COMPACT_TEAM))
+            else:
+                self.draw_team_line(screen, team, W - S(6) - int(start * k), cx + S(self.COMPACT_TEAM_END), ty, side,
+                                    S(self.COMPACT_TEAM))
         # the timer and the logo, a little smaller, in the middle / le chrono et le logo, un peu plus petits, au milieu
         top_mid = body.subsurface((cx - S(160), S(138), S(320), S(176)))
         piece_w = int(S(320) * 0.8)
@@ -1123,7 +1138,8 @@ class HDRenderer:
         # 1.41 : sur un calque transparent, chaque voile sortait opaque et les barres disparaissaient sous ROUND 1.
         f = self.fight
         up = S(150) - S(52)                                       # the bars moved up by that / les barres remontées d'autant
-        f.slam_veil = (up, S(self.COMPACT_FRAME - 18), self.COMPACT_VEIL)   # a big word: the whole top a little darker
+        # a big word (ROUND n, FIGHT !): bigger, in the middle of the whole screen, the screen a little darker
+        f.slam_veil = (up, self.H, self.COMPACT_VEIL, up + self.H // 2, self.COMPACT_BIG)
         try:
             if any(now < f.dm.end(d) + 0.5 for d in f.dm.on.values()):
                 # the name of a DM: in the middle of the whole screen, then on its way to its bar, its top kept in
@@ -1284,6 +1300,7 @@ class HDRenderer:
         self.compact_game = game
         self.compact_names = {s: who[s][1] for s in ("p1", "p2")}
         self.compact_wins, self.compact_both = False, bool(p1_in and p2_in)
+        self.compact_teams = {}
         if small and self.fight_pad and moves is not None:   # trial: the players' panels in the middle / au milieu
             players = [s for s in ("p1", "p2") if who[s][0] and who[s][3]]
             players = players if len(players) == 1 else []       # with two players the wins take the middle
@@ -1303,7 +1320,16 @@ class HDRenderer:
             tsize = S(76)
             tw = self.tag_text(tag, tsize)["w"]
             space = room - tw - S(40)
-            if (panel or beside) and team:        # the name leaves the team its smallest size / le nom laisse la place
+            tight = bool(self.fight_compact and self.compact_on)
+            if (panel or beside) and team and tight:
+                # the tighter screen draws the team itself, the same size on both sides (the CPU's came out smaller
+                # than the player's, 1.41 test 9): the name leaves it that room, counted as in this picture
+                # / l'écran serré dessine l'équipe lui-même, à la même taille des deux côtés : le nom lui laisse sa place
+                k = self.COMPACT_NAMES
+                reach = (cx - S(self.COMPACT_TEAM_END) - S(6)) / k
+                space = min(space, int(reach - S(40) - tw - S(40) - S(30) - self._team_w(team, S(self.COMPACT_TEAM)) / k),
+                            int(cx - S(186)) - S(40) - tw - S(40))   # and stays clear of the middle / et reste hors du milieu
+            elif (panel or beside) and team:      # the name leaves the team its smallest size / le nom laisse la place
                 space = min(space, int(cx - S(176)) - S(40) - tw - S(40) - S(30) - self._team_w(team, S(16)))
             nsize = self.fit_size(str(name), "black", S(76), space, S(30)) if name else tsize
             if side == "p1":
@@ -1317,7 +1343,9 @@ class HDRenderer:
                              S(268 + (76 - nsize / self.s) * 0.8), "right")
             if panel:
                 nw = self.name_text(str(name), nsize, side)["w"] if name else 0
-                if team:
+                if team and tight:
+                    self.compact_teams[side] = (team, S(40) + tw + S(40) + nw + S(30))
+                elif team:
                     if side == "p1":
                         self.draw_team_line(screen, team, S(40) + tw + S(40) + nw + S(30), int(cx - S(176)), S(318), side)
                     else:
@@ -1344,6 +1372,9 @@ class HDRenderer:
                                   self._level_top(eng, side), self.fight.stick if self.fight.stick.wanted(game) else None)
                 else:
                     draw_panel(self, screen, moves, side, vals, game, name, x0, x1, S(352), now, lost, health)
+            elif beside and team and tight:
+                nw = self.name_text(str(name), nsize, side)["w"] if name else 0
+                self.compact_teams[side] = (team, S(40) + tw + S(40) + nw + S(30))
             elif beside and team:                 # its team small beside its name, as a player's / comme celle d'un joueur
                 nw = self.name_text(str(name), nsize, side)["w"] if name else 0
                 if side == "p1":
@@ -1551,15 +1582,16 @@ class HDRenderer:
     def _team_w(self, team, size):
         return sum(self.team_text(n, size, st)["w"] for n, st in team) + self.S(16) * (len(team) - 1)
 
-    def draw_team_line(self, screen, team, start, end, y, side):
+    def draw_team_line(self, screen, team, start, end, y, side, size=None):
         """The team on the name's line, small (1.32): the one fighting in amber, the beaten ones struck. start is beside
-        the name, end how far it may go. / L'équipe sur la ligne du nom, en petit : celui qui se bat en ambre, les battus
-        barrés."""
+        the name, end how far it may go, size the biggest it is drawn (24). / L'équipe sur la ligne du nom, en petit :
+        celui qui se bat en ambre, les battus barrés."""
         S = self.S
         room = abs(end - start)
-        size = S(24)
+        size = size or S(24)
         while size > S(16) and self._team_w(team, size) > room:
             size -= 1
+        self.team_size[side] = size                                 # for the checks / pour les contrôles
         items = team if side == "p1" else list(reversed(team))
         x = start
         for n, state in items:

@@ -125,6 +125,9 @@ def stable_index(text, n):
 
 
 class FightFX:
+    VEIL_BAND = (105, 170, 215)   # the tighter fight screen, behind a big word: dark this far above and below its
+    # middle, eased out by there, and how dark / derrière un grand mot : sombre jusque-là, estompé jusque-là, noirceur
+
     def __init__(self, hd, rng=None):
         self.hd, self.pg, self.s = hd, hd.pg, hd.s
         self.W, self.H = hd.W, hd.H
@@ -226,7 +229,7 @@ class FightFX:
         # 1.31, the rounds of a King of Fighters match / les rounds d'un match de King of Fighters
         self.round_v = None                        # the round of the match read in the game, from 0 / le round du match
         self.round_show = -99.0                     # when ROUND n shows, before FIGHT ! / quand ROUND n s'affiche
-        self.slam_veil = None                       # the veil of a big word, set by the tighter fight screen (trial)
+        self.slam_veil = None                       # the place of a big word, set by the tighter fight screen (trial)
         self.round_sub = ""                        # the place of a new match under its first round / le lieu sous ROUND 1
         self.place_next = ""                       # the place of the match to come / le lieu du match qui vient
         self.ko_side = None                        # (loser, t): K.O. in red on its half / K.O. en rouge de son côté
@@ -1247,36 +1250,49 @@ class FightFX:
         if k < 0 or k > dur:
             return
         hd, S, W = self.hd, self.hd.S, self.W
-        start = max(1.2, min(2.4, W * 0.96 / max(1, hd.text_width(text, "stencil", S(size)))))
+        px, yy = S(size), S(y)
+        if self.slam_veil is not None:                            # the tighter fight screen: bigger, in the middle
+            px, yy = self._big(text, px, yy, S(240))              # of the whole screen / plus gros, au milieu de l'écran
+        start = max(1.2, min(2.4, W * 0.96 / max(1, hd.text_width(text, "stencil", px))))
         scale = start - (start - 1.0) * min(1.0, k / 0.16)
         alpha = 1.0 if k < dur - 0.25 else max(0.0, (dur - k) / 0.25)
-        if self.slam_veil is not None:                            # the tighter fight screen: its own, lighter veil
+        if self.slam_veil is not None:                            # and its own, lighter veil / et son voile, plus léger
             self._veil(screen, alpha)
         else:
             bar = self.pg.Surface((W, S(130))).convert()
             bar.fill((0, 0, 0))
             bar.set_alpha(int(215 * alpha))
             screen.blit(bar, (0, S(y - 65)))
-        hd.put(screen, hd.text(text, "stencil", S(size), color, glow=0.8), W / 2, S(y), "center", "middle", scale=scale, alpha=alpha)
+        hd.put(screen, hd.text(text, "stencil", px, color, glow=0.8), W / 2, yy, "center", "middle", scale=scale, alpha=alpha)
+
+    def _big(self, text, px, y, around, zoom=None):
+        """The tighter fight screen, slam_veil = (top, height, how dark, middle, zoom): a big word bigger and about the
+        middle of the whole screen. px and y: its size and its height as 1.41 draws it, around: the height its lines
+        are laid about there. Gives the new size, which holds in the width, and the new height.
+        / L'écran serré : un grand mot plus gros, autour du milieu de tout l'écran. Rend sa taille, qui tient dans la
+        largeur, et sa hauteur."""
+        mid, zoom = self.slam_veil[3], zoom or self.slam_veil[4]
+        px = self.hd.fit_size(text, "stencil", int(px * zoom), self.W - self.hd.S(120), px)
+        return px, mid + (y - around) * zoom
 
     def _veil(self, screen, alpha):
-        """The veil of the tighter fight screen under a big word, slam_veil = (its top, its height, how dark): the
-        bars and the names stay seen through it, the middle darker so that the timer does not show through the word.
-        / Le voile de l'écran serré sous un grand mot : les barres et les noms restent visibles au travers, le milieu
-        plus sombre pour que le chrono ne perce pas sous le mot."""
-        top, tall, dim = self.slam_veil
+        """The veil of the tighter fight screen under a big word, over the whole screen: light, the bars, the names
+        and the books stay seen through it, and darker in a band behind the word so that nothing shows through it.
+        / Le voile de l'écran serré sous un grand mot, sur tout l'écran : léger, les barres, les noms et les carnets
+        restent visibles au travers, et plus sombre en bande derrière le mot pour que rien ne perce dessous."""
+        top, tall, dim, mid = self.slam_veil[:4]
         S, W = self.hd.S, self.W
-        key = ("veil", W, tall, dim)
+        key = ("veil", W, tall, dim, mid - top)
         veil = self.bands.get(key)
         if veil is None:
-            row = self.pg.Surface((W, 1), self.pg.SRCALPHA)
-            full, soft = S(110), S(240)                           # dark to this far from the middle, then easing out
-            for x in range(W):
-                d = abs(x - W / 2)
-                g = 1.0 if d <= full else max(0.0, 1 - (d - full) / (soft - full))
+            col = self.pg.Surface((1, tall), self.pg.SRCALPHA)
+            full, soft = S(self.VEIL_BAND[0]), S(self.VEIL_BAND[1])   # dark this far from the word, then easing out
+            for y in range(tall):
+                d = abs(y - (mid - top))
+                g = 1.0 if d <= full else max(0.0, 1 - (d - full) / max(1, soft - full))
                 g = g * g * (3 - 2 * g)
-                row.set_at((x, 0), (0, 0, 0, int(dim + (228 - dim) * g)))
-            veil = self.bands[key] = self.pg.transform.scale(row, (W, tall))
+                col.set_at((0, y), (0, 0, 0, int(dim + (self.VEIL_BAND[2] - dim) * g)))
+            veil = self.bands[key] = self.pg.transform.scale(col, (W, tall))
         veil.set_alpha(int(255 * alpha))
         screen.blit(veil, (0, top))
         veil.set_alpha(255)
@@ -1291,8 +1307,10 @@ class FightFX:
         self._slam(screen, title, color, t0, dur, now, size=size, y=y)
         a = 1.0 if k < dur - 0.25 else max(0.0, (dur - k) / 0.25)
         if sub and k > 0.12:
-            self.hd.put(screen, self.hd.text(sub, "stencil", self.hd.S(36), GOLD, glow=0.5), self.W / 2, self.hd.S(282),
-                        "center", "middle", alpha=a)
+            px, yy = self.hd.S(36), self.hd.S(282)
+            if self.slam_veil is not None:                        # the tighter fight screen: with its title
+                px, yy = self._big(sub, px, yy, self.hd.S(240))
+            self.hd.put(screen, self.hd.text(sub, "stencil", px, GOLD, glow=0.5), self.W / 2, yy, "center", "middle", alpha=a)
 
     def _band(self, w, h):
         key = (w, h)
@@ -1358,9 +1376,11 @@ class FightFX:
             band.set_alpha(int(220 * alpha))
             screen.blit(band, (0, S(140)))
         title = tr(f"VICTOIRE {self.tag(win)}", f"{self.tag(win)} WINS")
-        start = max(1.2, min(2.0, W * 0.9 / max(1, hd.text_width(title, "stencil", S(110)))))
+        big = self.slam_veil is not None                          # the tighter fight screen: bigger, in the middle
+        px, yy = self._big(title, S(110), S(212), S(246), 1.35) if big else (S(110), S(212))
+        start = max(1.2, min(2.0, W * 0.9 / max(1, hd.text_width(title, "stencil", px))))
         scale = start - (start - 1.0) * min(1.0, k / 0.18)
-        hd.put(screen, hd.text(title, "stencil", S(110), GOLD, glow=0.9), W / 2, S(212), "center", "middle", scale=scale, alpha=alpha)
+        hd.put(screen, hd.text(title, "stencil", px, GOLD, glow=0.9), W / 2, yy, "center", "middle", scale=scale, alpha=alpha)
         if k > 0.35:
             team = any(_n(v) is not None for v in (self.lost_raw.get("p1"), self.lost_raw.get("p2")))
             a, b = getattr(self, "out_score", (0, 0))
@@ -1368,7 +1388,8 @@ class FightFX:
                 sub = tr(f"ÉQUIPE {self.tag(lose)} ÉLIMINÉE", f"{self.tag(lose)} TEAM ELIMINATED")
             else:                                                 # a game of single fighters: the rounds (1.38)
                 sub = tr(f"{a} ROUNDS À {b}", f"{a} ROUNDS TO {b}")   # un jeu de combattants seuls : les rounds
-            hd.put(screen, hd.text(sub, "stencil", S(54), RED, glow=0.6), W / 2, S(292), "center", "middle",
+            px, yy = self._big(sub, S(54), S(292), S(246), 1.35) if big else (S(54), S(292))
+            hd.put(screen, hd.text(sub, "stencil", px, RED, glow=0.6), W / 2, yy, "center", "middle",
                    alpha=alpha * min(1.0, (k - 0.35) / 0.2))
 
     def _banners(self, screen, now):

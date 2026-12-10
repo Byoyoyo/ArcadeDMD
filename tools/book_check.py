@@ -129,7 +129,8 @@ def play(game, capture, start, stops, cfg=None):
             assert out.hd_view is not None and out.hd_off is None, f"{game}: the HD screen gave up at {t:.1f} s ({said[-1:]})"
         if t >= stops[0] - 1e-9:
             hd = out.hd_view
-            got.append(({s: round(v[0], 2) for s, v in hd.book_k.items()}, len(hd.book_lay), out.screen.copy()))
+            got.append(({s: round(v[0], 2) for s, v in hd.book_k.items()}, len(hd.book_lay), out.screen.copy(),
+                        dict(hd.team_size)))
             stops.pop(0)
         t += 0.08 if t >= start - 2 else 0.25
     out.close()
@@ -164,11 +165,16 @@ def check_over():
     wins keeps its top line, which the credits took with them.
     / Ce que l'écran serré dessine par-dessus lui-même : sous FIGHT ! les barres de vie restent visibles, plus
     sombres, et le cadre des victoires garde son trait du haut, que les crédits emportaient."""
-    fight, = play("kof98", "kof98-20261109-174328.log", 26.0, (28.6,))
-    word = sum(1 for x in range(700, 1220, 4) for y in range(100, 190, 4) if sum(fight[2].get_at((x, y))[:3]) > 500)
-    assert word > 300, f"FIGHT ! is on the screen 28.6 s into the recorded game ({word})"
+    fight, later = play("kof98", "kof98-20261109-174328.log", 20.0, (28.6, 60.0))   # drawn from 20 s: the logo in place
+    rows = [y for y in range(0, H, 2)                             # the rows the letters cross / les lignes des lettres
+            if sum(1 for x in range(500, 1420, 4) if sum(fight[2].get_at((x, y))[:3]) > 500) > 60]
+    assert len(rows) > 50, f"FIGHT ! is on the screen 28.6 s into the recorded game, big ({len(rows) * 2} px high)"
+    mid = (rows[0] + rows[-1]) / 2
+    assert abs(mid - H / 2) < 30, f"FIGHT ! in the middle of the whole screen (its middle at {mid:.0f} of {H})"
     bar = [tuple(fight[2].get_at((x, 100))[:3]) for x in range(200, 600, 40)]
     assert all(30 < c[1] < 150 for c in bar), f"the health bar seen through the veil under FIGHT !, darker ({bar[:2]})"
+    sizes = later[3]
+    assert sizes.get("p1") and sizes.get("p1") == sizes.get("p2"), f"the two teams beside the names, the same size ({sizes})"
     duo, = play("kof97", "kof97-20261109-131539.log", 297.0, (299.0,))
     lines = [y for y in range(330, H) if sum(1 for x in range(830, 1090, 2) if sum(duo[2].get_at((x, y))[:3]) > 150) > 90]
     edges = [y for k, y in enumerate(lines) if k == 0 or y - lines[k - 1] > 1]
