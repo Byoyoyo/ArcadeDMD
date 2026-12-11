@@ -229,6 +229,66 @@ def check_gauge():
         hd.draw_specials, hd.HDRenderer.draw_super = real_panel, real_gauge
 
 
+def check_stocks():
+    """A gauge that holds its stocks (The King of Fighters '99 and 2000): the stocks are its whole parts, the bar what is
+    left over, full at three where the badge says MAX. A desperation move is told from the game's flag, named by the
+    number the game gives it where a recording taught it, whatever the stick read; the stronger one with a stock and the
+    life flashing red ('99) or with three stocks at once (2000). / Une jauge qui contient ses stocks : les stocks sont
+    ses parts entières, la barre le reste. Un coup désespéré est dit d'après le drapeau du jeu, nommé par le numéro que
+    le jeu lui donne là où il est connu ; le plus fort avec un stock et la vie rouge ('99) ou trois stocks d'un coup (2000)."""
+    from dmd.hd_moves import Moves, badge, stock_gauge
+
+    class Quiet:
+        def log(self, *a):
+            pass
+
+    def game(key):
+        with open(os.path.join(ROOT, "games", key + ".json"), encoding="utf-8") as f:
+            return json.load(f)
+
+    both = {"p1": True, "p2": True}
+    g = game("kof99")
+    assert stock_gauge(g) == 48, "kof99: a stock for each 0x30 of its gauge"
+    m = Moves(Quiet())
+    vals = {"p1_char": "ROBERT", "p2_char": "KIM", "_pow": 0x39, "_pow_p2": 0x90, "_dm": 2, "_dm_p2": 0, "health": 60,
+            "health_p2": 60, "_p1_act": 0, "_p2_act": 0}
+    m.update(vals, {}, 1.0, "k", g, both)
+    assert m.gauge(vals, "") == (9, 1), f"kof99: 0x39 is a stock and 9 ({m.gauge(vals, '')})"
+    assert m.gauge(vals, "_p2") == (48, 3), f"kof99: 0x90 is three stocks, the bar full ({m.gauge(vals, '_p2')})"
+    assert badge(3, 3, False, False, False)[0] == "MAX" and badge(1, 3, False, False, False)[0] == "1 STOCK"
+    assert badge(1, 3, False, False, True)[0] == "STOCK + VIE ROUGE", "kof99: a stock and the red life on the badge"
+    assert m.available("p1", vals, 60) and not m.available("p1", dict(vals, _pow=0x2F), 5), "kof99: a move needs a stock"
+    vals.update(_pow=0x09, _dm=3, _p1_act=176)                    # the flag, a stock gone, the number of his Ryuuko Ranbu
+    m.update(vals, {}, 1.2, "k", g, both)
+    r = m.sides["p1"].result
+    assert r is not None and r[2] == "DM !" and r[1] == 0, f"kof99: DM ! on the row the game names ({r})"
+    vals.update(_dm=2, _p1_act=0)
+    m.update(vals, {}, 4.0, "k", g, both)
+    vals.update(_pow_p2=0x60, _dm_p2=3, _p2_act=177, health_p2=10)   # Kim's Hou'ou Kyaku with the life flashing red
+    m.update(vals, {}, 4.2, "k", g, both)
+    r = m.sides["p2"].result
+    assert r is not None and r[2] == "SDM !" and r[1] == 0, f"kof99: SDM ! with a stock and the red life ({r})"
+    g = game("kof2000")
+    m = Moves(Quiet())
+    vals = {"p1_char": "KIM", "p2_char": "ROBERT", "_pow": 0x90, "_pow_p2": 0x30, "_dm": 0, "_dm_p2": 0, "health": 10,
+            "health_p2": 60, "_p1_act": 0, "_p2_act": 0}
+    m.update(vals, {}, 1.0, "k", g, both)
+    vals.update(_pow_p2=0, _dm_p2=1, _p2_act=176)
+    m.update(vals, {}, 1.2, "k", g, both)
+    r = m.sides["p2"].result
+    assert r is not None and r[2] == "DM !" and r[1] == 0, f"kof2000: DM ! with a stock ({r})"
+    vals.update(_pow=0x60, _dm=1, _p1_act=177)                    # a stock of three, the life low: no stronger one there
+    m.update(vals, {}, 1.4, "k", g, both)
+    r = m.sides["p1"].result
+    assert r is not None and r[2] == "DM !", f"kof2000: the red life makes no stronger move ({r})"
+    vals.update(_dm=0, _p1_act=0, _pow=0x90)
+    m.update(vals, {}, 5.0, "k", g, both)
+    vals.update(_pow=0, _dm=1, _p1_act=177)                       # three stocks at once / trois stocks d'un coup
+    m.update(vals, {}, 5.2, "k", g, both)
+    r = m.sides["p1"].result
+    assert r is not None and r[2] == "SDM !", f"kof2000: SDM ! with three stocks at once ({r})"
+
+
 def check_pad():
     """The stick panel of a player alone, over every answer of the game: DM !, RATÉ, and a desperation move whose whole
     motion was done that the game took nothing for, with neither word nor colour (it took the HD screen down in
@@ -274,6 +334,8 @@ def main():
     print("ok  over")
     check_gauge()
     print("ok  gauge")
+    check_stocks()
+    print("ok  stocks")
     check_pad()
     print("ok  pad")
     check_window()

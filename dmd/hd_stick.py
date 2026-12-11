@@ -253,6 +253,17 @@ class Stick:
         start = 1 if side == "p1" else -1
         return start if cur == pad.base else -start
 
+    def watch(self, vals, now, key, game):
+        """The facing alone, for a game whose moves another reader follows (the panel of the King of Fighters): which
+        way each fighter faces is learnt at the rounds' starts, as in update(). / L'orientation seule, pour un jeu dont
+        un autre lecteur suit les coups (le panneau des King of Fighters)."""
+        if key != self.key:
+            self.key = key
+            arm = self.arm
+            self.reset()
+            self.arm = arm
+        self._calibrate(vals, now, game)
+
     # ------------------------------------------------------------------ reading
     def update(self, vals, hist, now, key, game, humans, ready=None):
         if key != self.key:

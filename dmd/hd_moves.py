@@ -147,6 +147,16 @@ def lcs(cmd, seq):
     return hit
 
 
+def stock_gauge(game):
+    """How much of the gauge makes a stock, in a game whose gauge holds its stocks ("stock_gauge" in hd: 0x30 in The King
+    of Fighters '99 and 2000, whose gauge runs to 0x90 for three stocks and which keep no count of them): the stocks are
+    its whole parts, the bar shows the rest. Else None. / Ce que vaut un stock dans la jauge, pour un jeu dont la jauge
+    contient ses stocks : les stocks sont ses parts entières, la barre montre le reste. Sinon None."""
+    hd = (game or {}).get("hd") if isinstance(game, dict) else None
+    v = hd.get("stock_gauge") if isinstance(hd, dict) else None
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 else None
+
+
 def _n(v):
     if isinstance(v, bool):
         return None
@@ -187,6 +197,7 @@ class Side:
         self.live = None             # (row, states, mirrored) what the stick is doing now / ce que fait le stick
         self.dm_bit = None           # the game's own desperation move flag ("_dm", bit 0), last read / le drapeau du jeu
         self.spent_t = -99.0         # when the game last took a stock or its gauge / quand le jeu a pris un stock
+        self.took = (-99.0, 0)       # (when, how many) the stocks last gone from a gauge that holds them / les stocks partis
         self.res_max = False         # the last DM ! or SDM ! came in MAX / le dernier DM ! ou SDM ! est venu en MAX
 
 
@@ -203,6 +214,23 @@ class Moves:
         self.only = False            # the gauge of Extra and nothing else ('94) / la jauge d'Extra et rien d'autre
         self.only_sdm = False        # and a stronger desperation move at MAXIMUM with the red life ('96) / et un SDM
         self.red = RED_HEALTH        # the health from which the life flashes red / la vie qui clignote en rouge
+        self.faces = {}              # side -> 1 facing right, -1 left, None not known (the game's own, hd_stick)
+        self.per = None              # the gauge holds the stocks, this much each ('99, 2000) / la jauge contient les stocks
+        self.per_top = 3             # the most stocks it holds / le plus de stocks qu'elle contient
+        self.per_red = False         # there, a stronger move with a stock and the red life ('99) / un SDM, vie rouge
+        self.per_many = None         # or with this many stocks at once (2000) / ou avec autant de stocks d'un coup
+
+    def gauge(self, vals, suf):
+        """(the gauge, the stocks) as the panel shows them. In a game whose gauge holds its stocks, the stocks are its
+        whole parts and the gauge the rest. / (la jauge, les stocks) comme le panneau les montre."""
+        pow_ = _n(vals.get("_pow" + suf))
+        if not self.per:
+            return pow_, _stock(vals, suf)
+        if pow_ is None or pow_ < 0:
+            return None, None
+        stock = min(self.per_top, int(pow_ // self.per))
+        # every stock there: the bar full, as the game draws it under its MAX / tous les stocks : la barre pleine
+        return (self.per if stock >= self.per_top else pow_ - stock * self.per), stock
 
     def reset(self):
         self.sides = {"p1": Side(), "p2": Side()}
@@ -239,6 +267,30 @@ class Moves:
                 out.append({int(i) for i in h if isinstance(i, int) and not isinstance(i, bool)} if isinstance(h, list) else set())
         return out[:3]
 
+    def acts(self, game, name):
+        """For each row of rows(), the numbers the game gives the move as it starts ("act" in the game file, what "_p1_act"
+        then holds), where a recording taught them. / Pour chaque ligne, les numéros que le jeu donne au coup quand il
+        part, là où un enregistrement les a appris."""
+        moves = (game or {}).get("moves") if isinstance(game, dict) else None
+        if not isinstance(moves, dict) or not isinstance(name, str):
+            return []
+        out = []
+        for m in moves.get(name.upper()) or moves.get(name) or []:
+            if isinstance(m, dict) and m.get("cmd") and len(parse_cmd(m["cmd"])) >= 2:
+                a = m.get("act")
+                out.append({int(i) for i in a if isinstance(i, int) and not isinstance(i, bool)} if isinstance(a, list) else set())
+        return out[:3]
+
+    def _by_act(self, side, vals, game):
+        """The row of the move the game says is starting, else None. / La ligne du coup que le jeu dit partir, sinon None."""
+        v = _n(vals.get(f"_{side}_act"))
+        if v is None:
+            return None
+        for k, a in enumerate(self.acts(game, vals.get(side + "_char"))):
+            if v in a:
+                return k
+        return None
+
     def skip(self, hist):
         """No fight (select screen, demo): the inputs read are left behind, the gauge forgotten. / Pas de combat : les
         touches lues sont laissées de côté."""
@@ -269,6 +321,11 @@ class Moves:
         self.only, self.red = extra_only(game), red_health(game)
         hd_ = game.get("hd") if isinstance(game, dict) else None
         self.only_sdm = self.only and isinstance(hd_, dict) and hd_.get("sdm") is True
+        self.per = None if self.only else stock_gauge(game)
+        self.per_top = stock_max(game) or 3
+        self.per_red = bool(self.per) and isinstance(hd_, dict) and hd_.get("sdm") is True
+        many = hd_.get("sdm_stocks") if self.per and isinstance(hd_, dict) else None
+        self.per_many = many if isinstance(many, int) and not isinstance(many, bool) and many > 1 else None
         for side in ("p1", "p2"):
             sd = self.sides[side]
             suf = "" if side == "p1" else "_p2"
@@ -299,8 +356,8 @@ class Moves:
 
     def _gauge(self, side, sd, vals, suf, now, game=None):
         """The stock, the gauge, the mode and the candidate MAX timer: what the game took. / Ce que le jeu a pris."""
-        pow_, mode, maxv, raw = (_n(vals.get(k + suf)) for k in ("_pow", "_pmode", "_maxv", "_stock"))
-        stock = _stock(vals, suf)
+        mode, maxv, raw = (_n(vals.get(k + suf)) for k in ("_pmode", "_maxv", "_stock"))
+        pow_, stock = self.gauge(vals, suf)
         tag = side.upper()
         if self.only:
             mode = sd.mode = 1                                    # no mode to read nor to write in the log / pas de mode
@@ -314,8 +371,19 @@ class Moves:
         if stock is not None and stock != sd.stock and sd.stock is not None:
             self.log(f"Combat, {tag} stock {int(sd.stock)} -> {int(stock)} (jauge 0x{int(pow_ or 0):02X})",
                      f"Fight, {tag} stock {int(sd.stock)} -> {int(stock)} (gauge 0x{int(pow_ or 0):02X})")
-            if stock < sd.stock:
+            if stock < sd.stock and not self.per:
                 self._spent(side, sd, now, vals, game, took=True)
+            elif stock < sd.stock:
+                # a gauge that holds its stocks ('99, 2000): the game's flag tells its desperation moves, a stock going
+                # also to a guard cancel or, three at once, to a mode; how many went is kept for the flag, and a move
+                # just told that took that many is the stronger one after all (2000) / le drapeau du jeu dit ses coups
+                # désespérés, un stock partant aussi dans une garde annulée ou, trois d'un coup, dans un mode
+                sd.took = (now, int(sd.stock - stock))
+                r = sd.result
+                if (self.per_many and sd.took[1] >= self.per_many and r is not None and r[2] == "DM !"
+                        and now - r[0] <= 1.0):
+                    sd.result = (r[0], r[1], "SDM !", GOLD, r[4], r[5])
+                    self._log_try(side, vals, None, r[1], r[4], "SDM")
         dm = _n(vals.get("_dm" + suf))
         if dm is not None:
             # the game's own flag of a desperation move ("_dm", bit 0 while one runs; The King of Fighters '97, 1.33 test
@@ -476,9 +544,20 @@ class Moves:
                 self._log_try(side, vals, None, r[1], r[4], "SDM")
             return                                                # the same move heard twice, its flag and its stock
                                                                   # le même coup entendu deux fois, drapeau et stock
-        if now - sd.abc_t < CONFIRM and (att is None or att[0] < sd.abc_t + 0.1):
+        k = self._by_act(side, vals, game)
+        if k is not None:
+            # the game says which move starts ("act" in the game file): that row, whatever the stick read. The King of
+            # Fighters 2000 took Kim's Hou'ou Kyaku from a motion that reads closer to his other desperation move
+            # / le jeu dit quel coup part : cette ligne, quoi que le stick ait lu
+            att = (now, k, ["ok"] * len(self.rows(game, vals.get(side + "_char"))[k][1]), True, self.mirror(side))
+        elif now - sd.abc_t < CONFIRM and (att is None or att[0] < sd.abc_t + 0.1):
             if self.only or _n(vals.get("_pmode" + ("" if side == "p1" else "_p2"))) == 1:
                 return                                            # Extra: A+B+C charges the gauge / charge la jauge
+            if self.per:
+                # '99 and 2000: A+B+C with three stocks is a mode of theirs, not seen in a recording yet: nothing told
+                # / A+B+C avec trois stocks est un mode de ces jeux, pas encore vu dans un enregistrement : rien de dit
+                self.log(f"Combat, {tag} A+B+C puis le drapeau du jeu, rien de dit", f"Fight, {tag} A+B+C then the game's flag, nothing told")
+                return
             mv = _n(vals.get("_maxv" + ("" if side == "p1" else "_p2")))
             if mv is None:
                 self._max_on(side, sd, now, vals)                 # no MAX timer read: A+B+C and a stock, MAX
@@ -522,6 +601,13 @@ class Moves:
         elif extra:
             h = _n(vals.get("health" if side == "p1" else "health_p2"))
             sdm = h is not None and h <= RED_HEALTH               # Extra: MAX and the health in the red / MAX et vie rouge
+        elif self.per:
+            # a gauge that holds its stocks: the stronger one with a stock and the life flashing red ('99, "sdm" in hd),
+            # or when it takes several stocks at once (2000, "sdm_stocks") / le plus fort avec un stock et la vie rouge
+            # ('99), ou quand il prend plusieurs stocks d'un coup (2000)
+            h = _n(vals.get("health" if side == "p1" else "health_p2"))
+            n = sd.took[1] if now - sd.took[0] <= 1.0 else 0
+            sdm = bool((self.per_red and h is not None and 0 < h <= self.red) or (self.per_many and n >= self.per_many))
         else:
             # in MAX: an SDM; in 2002 only when it took a stock, a desperation move in MAX being free there (1.33 test 50)
             # en MAX : un SDM ; dans 2002 seulement s'il a pris un stock, un coup désespéré en MAX y étant gratuit
@@ -573,10 +659,13 @@ class Moves:
         if len(seq) < 2:
             return None
         best = None
+        face = self.faces.get(side)
         for k, (nm, cmd, btn) in enumerate(rows):
             if final and not (buttons & set(CLASS.get(btn, btn))):
                 continue
             for mir in (False, True):
+                if face is not None and mir != (face < 0):
+                    continue                                      # the game says which way he faces / le jeu dit son sens
                 c = [MIRROR[x] for x in cmd] if mir else cmd
                 hit = lcs(c, seq)
                 score = sum(hit) / len(c)
@@ -605,10 +694,9 @@ class Moves:
         suf = "" if side == "p1" else "_p2"
         if sd.max_on is not None:
             return True
+        pow_, stock = self.gauge(vals, suf)
         if self.only or _n(vals.get("_pmode" + suf)) == 1:        # Extra
-            pow_ = _n(vals.get("_pow" + suf))
             return (pow_ is not None and pow_ >= self.pow_full) or (health is not None and 0 < health <= self.red)
-        stock = _stock(vals, suf)
         return stock is not None and stock >= 1
 
     def showing(self, side, now):
@@ -627,7 +715,14 @@ class Moves:
             return [s if s == "ok" else "dim" for s in a[2]], None, None, a[4]
         if sd.live is not None and sd.live[0] == k:
             return sd.live[1], None, None, sd.live[2]
-        return ["dim"] * n, None, None, side == "p2"
+        return ["dim"] * n, None, None, self.mirror(side)
+
+    def mirror(self, side):
+        """True when the arrows of this side are drawn for a fighter facing left: the way the game says he faces where
+        it is read ("_p1_dir", the King of Fighters '94 to 2000), else player 2's. / Vrai quand les flèches de ce côté
+        sont dessinées pour un combattant tourné vers la gauche : le sens que dit le jeu, sinon celui du joueur 2."""
+        face = self.faces.get(side)
+        return face < 0 if face is not None else side == "p2"
 
 
 # ---------------------------------------------------------------------- drawing
@@ -733,6 +828,8 @@ def badge(stock, slots, extra, maxed, red, only=False):
         return "MAX + VIE ROUGE", GOLD, (40, 24, 0)
     if maxed and not extra:
         return tr("MAX ACTIVÉ", "MAX ON"), GOLD, (40, 24, 0)
+    if red and not extra and not maxed and stock:
+        return "STOCK + VIE ROUGE", (230, 50, 40), WHITE          # '99: what its stronger move needs / ce qu'il faut au SDM
     if maxed or (slots and stock >= slots):
         return "MAXIMUM" if only else "MAX", GOLD, (40, 24, 0)    # '94 writes MAXIMUM / '94 écrit MAXIMUM
     if red:
@@ -757,8 +854,7 @@ def draw_panel(hd, screen, moves, side, vals, game, name, x0, x1, y0, now, lost,
     rows = moves.rows(game, name)
     only = extra_only(game)
     extra = only or _n(vals.get("_pmode" + suf)) == 1
-    pow_ = _n(vals.get("_pow" + suf))
-    stock = _stock(vals, suf)
+    pow_, stock = moves.gauge(vals, suf)
     avail = bool(rows) and (moves.available(side, vals, health) or moves.showing(side, now))
     pfull = full_pow(game)
     maxed = sd.max_on is not None or (extra and (pow_ or 0) >= pfull)
@@ -770,11 +866,14 @@ def draw_panel(hd, screen, moves, side, vals, game, name, x0, x1, y0, now, lost,
     book = getattr(hd, "book", None) if tall else None            # the book of moves (hd_book): the badge, the gauge and
     h = book["h"] if book else panel_height(hd, n) + down         # the inputs alone, on the top edge of a panel of its height
     red = extra and health is not None and 0 < health <= red_health(game)   # Extra: the life flashing red / en rouge
+    if moves.per_red and (stock or 0) >= 1:                       # '99: a stock and the life flashing red, the stronger
+        red = health is not None and 0 < health <= red_health(game)   # move can come out / le coup plus fort peut sortir
     edge = GOLD if maxed else (230, 60, 40) if red else (120, 90, 40)
     screen.blit(_plate(moves, hd, int(x1 - x0), int(h), edge, S(18)), (int(x0), int(y0)))
     fixed = stock_max(game)
     slots = stock_slots(stock, lost, extra, fixed)
-    word, bcol, ink = badge(stock, None if fixed else slots, extra, maxed, red, only)   # '97: no MAX at three stocks
+    # '97: no MAX at three stocks; '99 and 2000 write it there, on their gauge / '99 et 2000 l'écrivent, sur leur jauge
+    word, bcol, ink = badge(stock, None if fixed and not moves.per else slots, extra, maxed, red, only)
     chip = 0
     if word:
         t = hd.text(word, "black", S(20), ink, glow=0)
@@ -794,8 +893,13 @@ def draw_panel(hd, screen, moves, side, vals, game, name, x0, x1, y0, now, lost,
     gbw, gbh = (S(150) if extra and (only or not n) else S(72)), S(18)   # Extra has no squares: a longer bar
     q = S(22)
     gx = x0 + S(18) + (chip if book else 0)
+    # the strikers left ('99, 2000), an S for each after the stocks, as the game marks them beside the striker's portrait
+    # / les strikers restants, un S chacun après les stocks, comme le jeu les marque à côté du portrait du striker
+    strikers = _n(vals.get("_strikers" + suf))
+    strikers = int(strikers) if strikers is not None and 0 <= strikers <= 6 else None
+    sw = 0 if strikers is None else S(12) + max(1, strikers) * (q + S(5))
     if book:                                                      # on the edge: its own dark ground / son fond sombre
-        pg.draw.rect(screen, (6, 8, 18), (gx - S(6), gy - S(15), gbw + S(12) + slots * (q + S(5)), S(30)), border_radius=S(6))
+        pg.draw.rect(screen, (6, 8, 18), (gx - S(6), gy - S(15), gbw + S(12) + slots * (q + S(5)) + sw, S(30)), border_radius=S(6))
     pg.draw.rect(screen, (24, 26, 40), (gx, gy - gbh / 2, gbw, gbh), border_radius=S(3))
     fw = int(gbw * fill)
     if fw > 0:
@@ -816,6 +920,15 @@ def draw_panel(hd, screen, moves, side, vals, game, name, x0, x1, y0, now, lost,
             pg.draw.rect(screen, (14, 16, 26), rc, border_radius=S(2))
         pg.draw.rect(screen, (150, 170, 210), rc, max(1, S(2)), border_radius=S(2))
         x += q + S(5)
+    if strikers is not None:
+        x += S(12)
+        for k in range(max(1, strikers)):                         # none left: one empty mark / plus aucun : une marque vide
+            rc = pg.Rect(int(x), int(gy - q / 2), q, q)
+            on = k < strikers
+            pg.draw.rect(screen, (40, 120, 235) if on else (14, 16, 26), rc, border_radius=S(6))
+            pg.draw.rect(screen, (170, 205, 255) if on else (70, 76, 96), rc, max(1, S(2)), border_radius=S(6))
+            hd.put(screen, hd.text("S", "black", S(16), WHITE if on else DIM, glow=0), rc.centerx, rc.centery, "center", "middle")
+            x += q + S(5)
     gauge_end = x
     names = (game or {}).get("buttons") if isinstance(game, dict) else None
     names = names if isinstance(names, dict) else {}

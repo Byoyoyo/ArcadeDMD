@@ -452,6 +452,12 @@ class FightFX:
         p1m, p2m = vals.get("p1_mode"), vals.get("p2_mode")
         self.humans = {"p1": p1m in (1, 2) or p1m is None, "p2": p2m in (1, 2)}
         if isinstance((game or {}).get("moves"), dict):
+            # where the game says which way each fighter faces ("_p1_dir"), a motion is read that way only: Robert's
+            # Ryuuko Ranbu done facing right also reads as his Haoh Shoukou Ken facing left, every step of it (The King
+            # of Fighters '99, a game on a cabinet) / là où le jeu dit de quel côté regarde chaque combattant, un geste
+            # n'est lu que dans ce sens : le Ryuuko Ranbu de Robert vers la droite se lit aussi Haoh Shoukou Ken vers la gauche
+            self.stick.watch(vals, now, key, game)
+            self.moves.faces = {sd: self.stick.facing(sd, vals) for sd in ("p1", "p2")}
             self.moves.update(vals, hist, now, key, game, self.humans)
             self._dm_watch(vals, game, now)
         elif self.stick.wanted(game):                                 # the other games: the motions done at the stick
@@ -707,6 +713,7 @@ class FightFX:
             self.timeup_win = None                                    # judged a moment later / jugé un instant après
             self.ko_until = now + 1.7
             self.judge = now + JUDGE_WAIT                             # the winner judged a moment later / jugé après
+            self.dm.ko(now)                                           # the names of the moves go, as at a K.O. / comme au K.O.
         if self.judge is not None and now >= self.judge and h1 is not None and h2 is not None:
             # the winner on time, judged once the last blow landed: a hit in flight at TIME UP still counts, and equal
             # bars are a draw, both fighters out (the capture, 1.33 test 7) / le vainqueur au temps, jugé une fois le
@@ -868,6 +875,9 @@ class FightFX:
             self.dm_seen[side] = (r[0], r[2])
             if now - r[0] > 0.5:
                 continue
+            if now - self.timeup_t < TIMEUP_HOLD:
+                continue                                              # the round is over: TIME UP and WIN keep the screen (a
+                # move started as the time ran out, The King of Fighters 2000) / le round est fini : TIME UP et WIN gardent l'écran
             name = vals.get(side + "_char")
             rows = self.moves.rows(game, name)
             move = rows[r[1]][0] if 0 <= r[1] < len(rows) else ""

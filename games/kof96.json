@@ -718,7 +718,7 @@
   "note": "names of the buttons on the HD screen, as in The King of Fighters '98"
  },
  "moves": {
-  "note": "the desperation moves of each fighter, shown under the name and brought forward when one can come out (MAXIMUM or the life flashing red): numpad notation for a fighter facing right, a letter for a button, A/C either of the two, \"hold\" the steps to keep held; the supers of \"specials\" above, from the command list of MAME (command.dat 0.273). the Ryuuko Ranbu of Robert and Ryo, Robert's Haoh Shoukou Ken and Kim's Hou'ou Kyaku came out as written in the game of 11 December 2026",
+  "note": "the desperation moves of each fighter, shown under the name and brought forward when one can come out (MAXIMUM or the life flashing red): numpad notation for a fighter facing right, a letter for a button, A/C either of the two, \"hold\" the steps to keep held; the supers of \"specials\" above, from the command list of MAME (command.dat 0.273). the Ryuuko Ranbu of Robert and Ryo and Kim's Hou'ou Kyaku came out as written in the game of 11 December 2026",
   "ANDY": [
    {"name": "CHOU REPPA DAN", "cmd": "2141236", "btn": "B/D"}
   ],

@@ -232,11 +232,63 @@
     "type": "u8",
     "fast": true,
     "note": "BIOS_P2CURRENT: the stick and buttons of player 2, same bits (1.33 test 48)"
+   },
+   "_screen": {
+    "addr": "0x108502",
+    "type": "u16",
+    "note": "the screen the game shows, at the place of '99: 0x7A30 to 0x7BB0 while a team is chosen, 0xA124 to 0xA8B0 while its order is, 0xE71A and up in a round (a game on the cabinet of 12 December 2026 (memory recording and 127 screenshots) and the robot's recording of 2026-11-15); its select screens give VS and no event of a fight"
+   },
+   "_pow": {
+    "addr": "0x1081E8",
+    "type": "u8",
+    "note": "P1 power gauge as the game holds it, its stocks included, as in '99: 0x30 for each stock, up to 0x90 for three (\"stock_gauge\" in hd), where the game writes MAX on it. In a game on the cabinet of 12 December 2026 (memory recording and 127 screenshots) each of the four desperation moves took 0x30 (0x5E to 0x2E, 0x30 to 0, 0x36 to 0x06, 0x90 to 0x60). When its fighter is beaten the whole stocks stay and what was left over goes (0x43 to 0x30, 0x1F and 0x12 to 0)"
+   },
+   "_pow_p2": {
+    "addr": "0x1083E8",
+    "type": "u8",
+    "note": "P2 power gauge as the game holds it, the same byte of its block"
+   },
+   "_dm": {
+    "addr": "0x1081E2",
+    "type": "u8",
+    "note": "P1 state flags, bit 0 set while a desperation move runs, as in '97 and '99: with each of the four desperation moves of a game on the cabinet of 12 December 2026 (memory recording and 127 screenshots), as their stock went (Robert's Ryuuko Ranbu at 92.3 s and Kim's Hou'ou Kyaku at 139.4 s for player 1, Kim's at 122.7 s and 238.5 s for player 2), and never else in the nine minutes of it and of the robot's recording of 2026-11-15"
+   },
+   "_dm_p2": {
+    "addr": "0x1083E2",
+    "type": "u8",
+    "note": "P2 state flags, bit 0 set while a desperation move runs"
+   },
+   "_strikers": {
+    "addr": "0x1082E3",
+    "type": "u8",
+    "note": "P1 strikers left, the lit dots next to the striker's portrait: 3 at the start of a match, one less at each call (B+C), one more each time a fighter of the team is beaten (a game on the cabinet of 12 December 2026 (memory recording and 127 screenshots): 3, 2 with B+C at 87.6 s, 3 as a fighter fell, and player 2 down to 0, the dots of its screenshots)"
+   },
+   "_strikers_p2": {
+    "addr": "0x1084E3",
+    "type": "u8",
+    "note": "P2 strikers left, the same byte of its block"
+   },
+   "_p1_act": {
+    "addr": "0x108172",
+    "type": "u16",
+    "note": "P1, what the fighter is doing, at the place of '94 and '99. Not shown: written in the captures to learn each fighter's numbers"
+   },
+   "_p2_act": {
+    "addr": "0x108372",
+    "type": "u16",
+    "note": "P2, what the fighter is doing, the same number of its block"
    }
   }
  },
  "derived": {
   "p1_char": {
+   "distinct": [
+    "_p1_ch0",
+    "_p1_ch1",
+    "_p1_ch2",
+    "_p1_ch3"
+   ],
+   "distinct_note": "a team never fields the same fighter twice: slots that hold one twice are slots the game has not filled yet (zeroes between START and its select screen), and no name is known then",
    "pick": [
     "_p1_ch0",
     "_p1_ch1",
@@ -291,6 +343,12 @@
    }
   },
   "p2_char": {
+   "distinct": [
+    "_p2_ch0",
+    "_p2_ch1",
+    "_p2_ch2",
+    "_p2_ch3"
+   ],
    "pick": [
     "_p2_ch0",
     "_p2_ch1",
@@ -343,6 +401,25 @@
     "34": "KULA",
     "35": "ZERO"
    }
+  },
+  "select": {
+   "sum": [
+    {
+     "between": [
+      "_screen",
+      31232,
+      31743
+     ]
+    },
+    {
+     "between": [
+      "_screen",
+      41216,
+      43263
+     ]
+    }
+   ],
+   "note": "1 on the screens where a team (0x7A00 to 0x7BFF) and its order (0xA100 to 0xA8FF) are chosen (\"_screen\"). They give VS and no event of a fight: the game counts its picks where it counts the fighters beaten, and each pick read as a fighter entering the ring"
   }
  },
  "demo": {
@@ -416,7 +493,12 @@
     "CASSE GELÉE",
     "FROZEN SCRAP DUMP"
    ]
-  ]
+  ],
+  "pow_full": 48,
+  "stock_gauge": 48,
+  "stock_max": 3,
+  "sdm_stocks": 3,
+  "gauge_note": "the gauge holds its stocks, 0x30 each and three at most, as in '99 (\"stock_gauge\", \"stock_max\"): the panel shows a square for each stock and, in its bar, what is left over (\"pow_full\"), and MAX at three as the game writes it. A desperation move takes a stock, the game's flag tells it (\"_dm\"). The stronger one takes three at once by the game's command list (\"sdm_stocks\", SDM ! on the panel): none came out in a recording, nor Counter Mode and Armor Mode (three stocks too), of which nothing is told. The strikers left (\"_strikers\") are shown after the stocks"
  },
  "specials": {
   "note": "special moves and supers of each fighter, shown under a human player's name (1.38): from the command list of MAME (command.dat 0.273, Fabricio Coroquer and AntoPISA), made by tools/command_dat.py",
@@ -791,6 +873,175 @@
    {"name": "MABUKOUSOU", "cmd": "214", "btn": "B/D", "kind": "special"},
    {"name": "GOKUSA ZANJIN", "cmd": "236236", "btn": "A/C", "kind": "super"},
    {"name": "HAKURA MESSEI", "cmd": "236236", "btn": "B/D", "kind": "super"}
+  ]
+ },
+ "buttons": {
+  "A": "LP",
+  "B": "LK",
+  "C": "HP",
+  "D": "HK",
+  "note": "names of the buttons on the HD screen, as in The King of Fighters '98"
+ },
+ "moves": {
+  "note": "the desperation moves of each fighter, shown under the name and brought forward when one can come out (a stock): numpad notation for a fighter facing right, a letter for a button, A/C either of the two, \"hold\" the steps to keep held; the supers of \"specials\" above, from the command list of MAME (command.dat 0.273). \"act\" the number the game gives the move as it starts (\"_p1_act\"; Robert's 0xB0, 0xBC for its stronger form in '99, Kim's 0xB1), where a recording taught it: the move told is then the game's, whatever the stick read. Robert's Ryuuko Ranbu and Kim's Hou'ou Kyaku came out with these commands in a game on the cabinet of 12 December 2026 (memory recording and 127 screenshots); the others are not checked in the game",
+  "ANDY": [
+   {"name": "CHOU REPPA DAN", "cmd": "21416", "btn": "B/D"},
+   {"name": "ZAN'EI RYUUSEI KEN", "cmd": "2141236", "btn": "A/C"}
+  ],
+  "ATHENA": [
+   {"name": "SHINING CRYSTAL BIT", "cmd": "6321463214", "btn": "A/C"},
+   {"name": "PHOENIX FANG ARROW", "cmd": "236236", "btn": "B/D"}
+  ],
+  "BAO": [
+   {"name": "PSYCHO BALL ATTACK: MAX", "cmd": "214214", "btn": "A/C"},
+   {"name": "PSYCHO BALL CRASH: SP", "cmd": "214214", "btn": "B/D"},
+   {"name": "PSYCHO BALL ATTACK: ORE DX", "cmd": "641236", "btn": "B+D"}
+  ],
+  "BENIMARU": [
+   {"name": "RAIKOU KEN", "cmd": "236236", "btn": "A/C"},
+   {"name": "GEN'EI HURRICANE", "cmd": "214214", "btn": "B/D"}
+  ],
+  "CHANG": [
+   {"name": "TEKKYUU DAI BOUSOU", "cmd": "2363214", "btn": "A/C"},
+   {"name": "TEKKYUU DAI ASSATSU", "cmd": "236236", "btn": "A/C"},
+   {"name": "TEKKYUU DAI BOKUSATSU", "cmd": "236236", "btn": "B/D"}
+  ],
+  "CHIN": [
+   {"name": "GOURAN ENPOU", "cmd": "236236", "btn": "A/C"},
+   {"name": "GOU'EN SHOURAI", "cmd": "2363214", "btn": "A/C"}
+  ],
+  "CHOI": [
+   {"name": "SHIN! CHOUZETSU TATSUMAKI SHINKUU ZAN", "cmd": "6321463214", "btn": "A/C"},
+   {"name": "HOU'OU KYAKU", "cmd": "2363214", "btn": "B/D"},
+   {"name": "SHIN! CHOUZETSU RINKAITEN TOPPA", "cmd": "236236", "btn": "A/C"}
+  ],
+  "CLARK": [
+   {"name": "ULTRA ARGENTINE BACKBREAKER", "cmd": "6321463214", "btn": "A/C"},
+   {"name": "RUNNING THREE", "cmd": "4123641236", "btn": "B/D"}
+  ],
+  "HINAKO": [
+   {"name": "GASSHOU HINERI", "cmd": "4123641236", "btn": "B/D"}
+  ],
+  "IORI": [
+   {"name": "KIN 1211 SHIKI: YA OTOME", "cmd": "2363214", "btn": "A/C"},
+   {"name": "URA 327 SHIKI: YAMI SOGI", "cmd": "236236", "btn": "A/C"}
+  ],
+  "JHUN": [
+   {"name": "HOU'OU RESSOU KYAKU", "cmd": "236236", "btn": "B/D"},
+   {"name": "HOU'OU TENBU KYAKU", "cmd": "236236", "btn": "B/D"}
+  ],
+  "JOE": [
+   {"name": "SCREW UPPER", "cmd": "236236", "btn": "A/C"},
+   {"name": "BAKURETSU HURRICANE TIGER KAKATO", "cmd": "2363214", "btn": "A/C"},
+   {"name": "SHIJOU SAIKYOU NO LOW KICK", "cmd": "236236", "btn": "B/D"}
+  ],
+  "K'": [
+   {"name": "HEAT DRIVE", "cmd": "236236", "btn": "A/C"},
+   {"name": "CHAIN DRIVE", "cmd": "2363214", "btn": "A/C"}
+  ],
+  "KASUMI": [
+   {"name": "CHOU KASANE ATE", "cmd": "236236", "btn": "A/C"},
+   {"name": "SHINGAN KAZURA OTOSHI", "cmd": "2363214", "btn": "A/C"}
+  ],
+  "KENSOU": [
+   {"name": "SHINRYUU SEIOU REKKYAKU", "cmd": "2363214", "btn": "B"},
+   {"name": "SHINRYUU TENBU KYAKU", "cmd": "2363214", "btn": "D"},
+   {"name": "CHOURYUU RENKEN", "cmd": "236236", "btn": "A/C"}
+  ],
+  "KIM": [
+   {"name": "HOU'OU KYAKU", "cmd": "21416", "btn": "B/D", "act": [177]},
+   {"name": "HOU'OU HITEN KYAKU", "cmd": "236236", "btn": "B/D"}
+  ],
+  "KING": [
+   {"name": "ILLUSION DANCE", "cmd": "2363214", "btn": "B/D"},
+   {"name": "SILENT FLASH", "cmd": "214214", "btn": "B/D"}
+  ],
+  "KULA": [
+   {"name": "DIAMOND EDGE", "cmd": "236236", "btn": "A/C"},
+   {"name": "FREEZE EXECUTION", "cmd": "6321463214", "btn": "A+C"}
+  ],
+  "KYO": [
+   {"name": "URA 108 SHIKI: OROCHINAGI", "cmd": "2141236", "btn": "A/C"},
+   {"name": "182 SHIKI", "cmd": "236236", "btn": "A/C"}
+  ],
+  "LEONA": [
+   {"name": "V-SLASHER", "cmd": "2363214", "btn": "A/C"},
+   {"name": "REBEL SPARK", "cmd": "2141236", "btn": "B/D"},
+   {"name": "GRATEFUL DEAD", "cmd": "236236", "btn": "A/C"}
+  ],
+  "LIN": [
+   {"name": "HIZOKU OUGI RANBU: DOKUGA", "cmd": "2141236", "btn": "A/C"},
+   {"name": "HIZOKU OUGI YOUGOU", "cmd": "4123641236", "btn": "B/D"},
+   {"name": "HIZOKU OUGI DOKU SHUKOU", "cmd": "222", "btn": "A+C"}
+  ],
+  "MAI": [
+   {"name": "CHOU HISSATSU SHINOBI BACHI", "cmd": "2141236", "btn": "B/D"},
+   {"name": "HOU'OU NO MAI", "cmd": "214214", "btn": "A/C"},
+   {"name": "MIZUDORI NO MAI", "cmd": "236236", "btn": "A/C"}
+  ],
+  "MARY": [
+   {"name": "M. TYPHOON", "cmd": "6321463214", "btn": "B/D"},
+   {"name": "M. SPLASH ROSE", "cmd": "2363214", "btn": "A/C"},
+   {"name": "M. DYNAMITE SWING", "cmd": "236236", "btn": "B/D"}
+  ],
+  "MAXIMA": [
+   {"name": "BUNKER BUSTER", "cmd": "2363214", "btn": "A/C"},
+   {"name": "MAXIMA REVENGER", "cmd": "6321463214", "btn": "B/D"}
+  ],
+  "RALF": [
+   {"name": "BARIBARI VULCAN PUNCH", "cmd": "2363214", "btn": "A/C"},
+   {"name": "UMANORI VULCAN PUNCH", "cmd": "2141236", "btn": "B/D"},
+   {"name": "GALACTICA PHANTOM", "cmd": "236236", "btn": "A+C"}
+  ],
+  "RAMON": [
+   {"name": "EL DIABLO AMARILLO RAMON", "cmd": "2141236", "btn": "B/D"},
+   {"name": "TIGER SPIN", "cmd": "6321463214", "btn": "A/C"}
+  ],
+  "ROBERT": [
+   {"name": "RYUUKO RANBU", "cmd": "2363214", "btn": "A/C", "act": [176]},
+   {"name": "HAOH SHOUKOU KEN", "cmd": "641236", "btn": "A/C"},
+   {"name": "KUZURYUU SEN", "cmd": "236236", "btn": "B/D"}
+  ],
+  "RYO": [
+   {"name": "RYUUKO RANBU", "cmd": "2363214", "btn": "A/C"},
+   {"name": "HAOH SHOUKOU KEN", "cmd": "641236", "btn": "A/C"},
+   {"name": "TENCHI HAOH KEN", "cmd": "236236", "btn": "A/C"},
+   {"name": "RYUUKO RANBU: DESTROY", "cmd": "236", "btn": "A+C"}
+  ],
+  "SETH": [
+   {"name": "\"MOROTE\"-SHO-YOH", "cmd": "236236", "btn": "A/C"},
+   {"name": "IRIMI-NADAZUKI", "cmd": "2363214", "btn": "B/D"},
+   {"name": "DOH-TORI-SHICHIMONSATSU", "cmd": "2363214", "btn": "A/C"}
+  ],
+  "SHINGO": [
+   {"name": "GE SHIKI: KAKE HOURIN", "cmd": "236236", "btn": "A/C"},
+   {"name": "BURNING SHINGO", "cmd": "2141236", "btn": "A/C"}
+  ],
+  "TAKUMA": [
+   {"name": "RYUUKO RANBU", "cmd": "2363214", "btn": "A/C"},
+   {"name": "HAOH SHIKOU KEN", "cmd": "641236", "btn": "A/C"},
+   {"name": "SHIN KISHIN GEKI", "cmd": "236236", "btn": "A/C"}
+  ],
+  "TERRY": [
+   {"name": "POWER GEYSER", "cmd": "21416", "btn": "A/C"},
+   {"name": "HIGH ANGLE GEYSER", "cmd": "236236", "btn": "B/D"},
+   {"name": "TRIPLE GEYSER", "cmd": "21416", "btn": "A+C"}
+  ],
+  "VANESSA": [
+   {"name": "CHAMPION PUNCHER", "cmd": "236236", "btn": "A/C"},
+   {"name": "CRAZY PUNCHER", "cmd": "2141236", "btn": "A/C"}
+  ],
+  "WHIP": [
+   {"name": "SONIC SLAUGHTER \"CODE: KW\"", "cmd": "2141236", "btn": "A/C"}
+  ],
+  "YURI": [
+   {"name": "HIEN HOU'OU KYAKU", "cmd": "2363214", "btn": "B/D"},
+   {"name": "HIEN REKKOU", "cmd": "236236", "btn": "A/C"},
+   {"name": "SHIN! CHOU UPPER", "cmd": "236236", "btn": "B+D"}
+  ],
+  "ZERO": [
+   {"name": "GOKUSA ZANJIN", "cmd": "236236", "btn": "A/C"},
+   {"name": "HAKURA MESSEI", "cmd": "236236", "btn": "B/D"}
   ]
  }
 }

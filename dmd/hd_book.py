@@ -307,7 +307,7 @@ def draw_book(hd, header, screen, moves, side, vals, game, name, x0, x1, y0, y1,
     ease[1] = now
     k = ease[0]
     lines = _states(moves, side, rows, avail, now, moves.holds(game, name))
-    mirrored = moves.row_states(side, len(rows) + 1, 1, now)[3] if not sd.live and not sd.attempt else side == "p2"
+    mirrored = moves.mirror(side)
     cards = _deck(fighter_rows(game, name)[0], mirrored)
     top, bottom = y0 + S(24), y1 - S(6)
     if free is None:
