@@ -1368,10 +1368,14 @@ class FightFX:
 
     @staticmethod
     def _first(vals, game, side):
-        """The name of the first fighter of a team in fighting order ("_seq0"), else None. / Le premier de l'équipe."""
+        """The name of the first fighter of a team in fighting order ("_seq0", or the slot "_ord0" names), else None.
+        / Le premier de l'équipe dans l'ordre de passage."""
         spec = ((game or {}).get("derived") or {}).get(side + "_char") if isinstance(game, dict) else None
         names = spec.get("names") if isinstance(spec, dict) else None
         v = _n(vals.get(f"_{side}_seq0"))
+        if v is None:
+            o = _n(vals.get(f"_{side}_ord0"))
+            v = _n(vals.get(f"_{side}_ch{int(o)}")) if o is not None and 0 <= o <= 2 else None
         return names.get(str(int(v))) if isinstance(names, dict) and v is not None else None
 
     def held(self, side):
