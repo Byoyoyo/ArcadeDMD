@@ -174,6 +174,7 @@ class Side:
         self.mode = None
         self.maxv = None
         self.max_on = None           # since when MAX is on (A+B+C and a stock gone) / depuis quand le MAX est lancé
+        self.max_end = -99.0         # when the MAXIMUM of a gauge-only game ended / la fin du MAXIMUM d'un jeu à jauge seule
         self.max_seen = False        # its timer (the candidate "_maxv") seen running / son chrono vu tourner
         self.max_extra = False       # the MAX of Extra: the gauge full, over once it is empty / le MAX d'Extra
         self.max_low = None          # the gauge at its lowest during MAX (Advanced) / la jauge au plus bas pendant le MAX
@@ -200,6 +201,7 @@ class Moves:
         self.icons = {}
         self.pow_full = FULL_POW
         self.only = False            # the gauge of Extra and nothing else ('94) / la jauge d'Extra et rien d'autre
+        self.only_sdm = False        # and a stronger desperation move at MAXIMUM with the red life ('96) / et un SDM
         self.red = RED_HEALTH        # the health from which the life flashes red / la vie qui clignote en rouge
 
     def reset(self):
@@ -265,6 +267,8 @@ class Moves:
                     # pendant le chargement (0xFD) faisait lire toutes les touches de son KOF '98 à l'envers
         self.pow_full = full_pow(game)
         self.only, self.red = extra_only(game), red_health(game)
+        hd_ = game.get("hd") if isinstance(game, dict) else None
+        self.only_sdm = self.only and isinstance(hd_, dict) and hd_.get("sdm") is True
         for side in ("p1", "p2"):
             sd = self.sides[side]
             suf = "" if side == "p1" else "_p2"
@@ -340,7 +344,7 @@ class Moves:
                 self._spent(side, sd, now, vals, game)            # used by a desperation move / prise par un coup
                 sd.max_on = None
             elif sd.max_on is not None and sd.max_extra and (pow_ <= 0x04 or (self.only and pow_ < self.pow_full)):
-                sd.max_on = None                                  # '94: over as soon as the gauge leaves its top / fini
+                sd.max_on, sd.max_end = None, now                 # '94: over as soon as the gauge leaves its top / fini
                 self.log(f"Combat, {tag} fin du MAX (jauge vide)", f"Fight, {tag} MAX over (gauge empty)")
         if mode != 1 and maxv is not None:
             # Advanced: MAX while its timer runs, whatever the buttons (1.32 test 8c) / MAX tant que son chrono tourne
@@ -509,7 +513,12 @@ class Moves:
         t, row, states, full, mir = att
         extra = self.only or _n(vals.get("_pmode" + ("" if side == "p1" else "_p2"))) == 1
         if self.only:
-            sdm = False                                           # '94 has no stronger one / '94 n'en a pas de plus fort
+            # '94 has no stronger one. '96 has, at MAXIMUM with the life flashing red ("sdm" in hd): the gauge leaves its
+            # top as the move starts, in the same reading or the one before / '94 n'en a pas de plus fort ; '96 oui, en
+            # MAXIMUM avec la vie rouge : la jauge quitte son plein quand le coup part, à la même lecture ou celle d'avant
+            h = _n(vals.get("health" if side == "p1" else "health_p2"))
+            was_max = sd.max_on is not None or now - sd.max_end <= 0.6
+            sdm = bool(self.only_sdm and was_max and h is not None and 0 < h <= self.red)
         elif extra:
             h = _n(vals.get("health" if side == "p1" else "health_p2"))
             sdm = h is not None and h <= RED_HEALTH               # Extra: MAX and the health in the red / MAX et vie rouge
