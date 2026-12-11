@@ -46,7 +46,7 @@
    "_p1_super": {
     "addr": "0x1082B8",
     "type": "u8",
-    "note": "P1, 6 from the button of a desperation move to its end, 3 for a second after, 0 the rest of the time (2 and 1 for a moment on other moves): the nine desperation moves of the game on the cabinet of 11 December 2026 (memory recording and 155 screenshots), four of Robert, two of Ryo and three of Kim, and never 6 in the rest of it nor in the robot's recording of 2026-11-15, eleven minutes in all. The flag of The King of Fighters '97 (bit 0 of 0x1081E2) stays at 0 in this game"
+    "note": "P1, 6 from the button of a desperation move to its end, 3 for a second after, 0 the rest of the time (2 and 1 for a moment on other moves): the nine desperation moves of the game on the cabinet of 11 December 2026 (memory recording and 155 screenshots), five of Robert, one of Ryo and three of Kim, and never 6 in the rest of it nor in the robot's recording of 2026-11-15, eleven minutes in all. The flag of The King of Fighters '97 (bit 0 of 0x1081E2) stays at 0 in this game"
    },
    "_p2_super": {
     "addr": "0x1084B8",
@@ -718,7 +718,7 @@
   "note": "names of the buttons on the HD screen, as in The King of Fighters '98"
  },
  "moves": {
-  "note": "the desperation moves of each fighter, shown under the name and brought forward when one can come out (MAXIMUM or the life flashing red): numpad notation for a fighter facing right, a letter for a button, A/C either of the two, \"hold\" the steps to keep held; the supers of \"specials\" above, from the command list of MAME (command.dat 0.273). Robert's and Ryo's Ryuuko Ranbu and Kim's Hou'ou Kyaku came out as written in the game of 11 December 2026",
+  "note": "the desperation moves of each fighter, shown under the name and brought forward when one can come out (MAXIMUM or the life flashing red): numpad notation for a fighter facing right, a letter for a button, A/C either of the two, \"hold\" the steps to keep held; the supers of \"specials\" above, from the command list of MAME (command.dat 0.273). the Ryuuko Ranbu of Robert and Ryo, Robert's Haoh Shoukou Ken and Kim's Hou'ou Kyaku came out as written in the game of 11 December 2026",
   "ANDY": [
    {"name": "CHOU REPPA DAN", "cmd": "2141236", "btn": "B/D"}
   ],
