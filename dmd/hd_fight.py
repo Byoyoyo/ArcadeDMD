@@ -261,6 +261,7 @@ class FightFX:
         self.ready_go = READY_GO                   # from READY to GO, "ready_go" in hd where a game differs / de READY à GO
         self.cue_t = None                          # when a delayed call is due / l'heure d'une annonce retardée
         self.fight_after = None                    # "fight_after" in hd: the call a set time after the round is set up
+        self.lost_with = False                     # "lost_with_next" in hd: a fighter counted beaten as the next comes in
         self.hid_read = False
         self.sub_moves = []                        # when it changed lately / quand elle a changé dernièrement
         self.sub_start = None                      # the value it holds until FIGHT, if the game says it / sa valeur d'attente
@@ -420,6 +421,10 @@ class FightFX:
         # GO! comes sooner after READY in The King of Fighters '97 than in '98 ("ready_go" in hd, seconds: 0.85 against
         # 1.15, the filmed starts of its rounds, 1.39) / GO! vient plus tôt après READY dans KOF '97 que dans '98
         self.ready_go = (_n(hdd.get("ready_go")) if isinstance(hdd, dict) else None) or READY_GO
+        # The King of Fighters '94 counts a fighter beaten as the next one comes in, seconds after the K.O., not just
+        # before it as '98 does ("lost_with_next" in hd): the next fighter's band comes with its name
+        # / '94 compte un battu à l'arrivée du suivant, pas juste avant le K.O. : le bandeau du suivant vient avec son nom
+        self.lost_with = isinstance(hdd, dict) and hdd.get("lost_with_next") is True
         # a timer read but not shown ("_time", Ragnagard: it starts thirteen seconds after the bars are set) still tells
         # when the fight runs, FIGHT ! waits for its first count (1.39) / un chrono lu mais pas montré dit quand même
         # quand le combat tourne, FIGHT ! attend son premier décompte
@@ -467,7 +472,7 @@ class FightFX:
         # "stage": match number in the run, from 0 (Rage of the Dragons, cheat "Select Stage"), shown as STAGE n.
         # "backdrop": backdrop of the fight (cheat "Select Backdrop"), picks the theme in the game's "hd" list.
         stage = _n(vals.get("stage"))
-        back = _n(vals.get("backdrop"))
+        back = self._backdrop(vals)
         pick = back if back is not None else stage
         sig = (stage, back)
         if pick is not None and sig != self.stage_v and self.round_v is not None and stage is None:
@@ -522,7 +527,7 @@ class FightFX:
             lr = _n(vals.get("_p1_lost" if side == "p1" else "_p2_lost"))
             if isinstance(name, str) and name:
                 old = self.chars.get(side)
-                if team:
+                if team and not self.lost_with:
                     # one more fighter of its team beaten: the next one comes, once the K.O. and the WIN are over (1.31).
                     # The game counts it a moment before the bar of the beaten one reads empty: its band and its name wait
                     # for that K.O. (3 s at most, a TIME UP lost) / un combattant de plus battu : le suivant entre, une fois
@@ -557,7 +562,8 @@ class FightFX:
                         # half a second before K', the KOF 2002 of 9 November, 1.33 test 50) / le nom lu à nouveau
                         # avant que son combattant entre : une lecture entre les deux en avait un autre
                         self.next_name[side] = name
-                elif old and name != old and now - self.stage_t > 2.5:   # pas au changement de stage (nouvelle équipe)
+                elif (old and name != old and now - self.stage_t > 2.5   # pas au changement de stage (nouvelle équipe)
+                      and not (self.lost_with and name == self._first(vals, game, side))):   # nor the first of a team
                     self.next_t[side] = now
                     self.next_name[side] = name
                 if name != old:
@@ -772,7 +778,7 @@ class FightFX:
     def _idle(self, vals, stages, game=None):
         """Attract screen: the values are only followed (backdrop of the demo's stage, last health, names),
         so that nothing goes off when the game starts."""
-        stage, back = _n(vals.get("stage")), _n(vals.get("backdrop"))
+        stage, back = _n(vals.get("stage")), self._backdrop(vals)
         pick = back if back is not None else stage
         if pick is not None and (stage, back) != self.stage_v:
             theme = stages[int(pick) % len(stages)]
@@ -1349,6 +1355,24 @@ class FightFX:
         if self.time_stale is not None:
             return False                  # the last match's, the game has not set the new one yet (1.32) / celui d'avant
         return (now - max(self.time_seen, self.fight_t) < 6.0 or self.fight_wait is not None) and not self.time_reset
+
+    @staticmethod
+    def _backdrop(vals):
+        """The backdrop of the fight. Where the game keeps the one of a match between two players apart ("_backdrop_vs",
+        The King of Fighters '94: "backdrop" is the team the computer plays and stays at 0 between two players), that
+        one while both play. / Le décor du combat ; celui d'un match entre deux joueurs là où le jeu le range à part."""
+        vs = _n(vals.get("_backdrop_vs"))
+        if vs is not None and vals.get("p1_mode") == 1 and vals.get("p2_mode") == 1:
+            return vs
+        return _n(vals.get("backdrop"))
+
+    @staticmethod
+    def _first(vals, game, side):
+        """The name of the first fighter of a team in fighting order ("_seq0"), else None. / Le premier de l'équipe."""
+        spec = ((game or {}).get("derived") or {}).get(side + "_char") if isinstance(game, dict) else None
+        names = spec.get("names") if isinstance(spec, dict) else None
+        v = _n(vals.get(f"_{side}_seq0"))
+        return names.get(str(int(v))) if isinstance(names, dict) and v is not None else None
 
     def held(self, side):
         """(name, fighters beaten) to show for a side while its next fighter waits for the K.O. of the one before, else

@@ -1,6 +1,6 @@
 {
  "title": "The King of Fighters '94",
- "note": "Neo Geo fighting game: health, timer.",
+ "note": "Neo Geo fighting game: health, timer, the fighter on screen with the 24 names, the power gauge. From two games on the cabinet of 10 and 11 December 2026 (memory recordings and screenshots): each team in its fighting order with the fighters beaten, the gauge as the game holds it and its MAXIMUM, the life flashing red, the game's own flag of a desperation move, the stage of a match between two players. The book of the fighter's moves under a human's name as in The King of Fighters '98, with the one desperation move of each fighter.",
  "match": [
   {
    "system": [
@@ -126,6 +126,11 @@
     "type": "u8",
     "note": "the team the computer plays, 0 to 8, which is the stage: each team is fought in its own country (the robot's recording of 2026-11-16: 0 Brazil, 1 China, 2 Japan, 3 USA, 4 Korea, 5 Italy, 6 Mexico, 7 England, 8 Rugal; the three bytes after it are the team's fighters, then how many are beaten). Picks the HD theme in \"hd\": \"stages\""
    },
+   "_backdrop_vs": {
+    "addr": "0x1087DE",
+    "type": "u8",
+    "note": "the stage of a match between two players, where \"backdrop\" stays at 0: 6, the hall of Mexico on the screenshots, in the two matches between two players of the games of 10 and 11 December 2026 (the first player's team was Mexico's), and 0 as \"backdrop\" in the five matches against the computer's Brazil team of the three recordings. Read only while both play"
+   },
    "power": {
     "addr": "0x108219",
     "type": "u8",
@@ -154,6 +159,78 @@
     "type": "u8",
     "note": "the side player 2's fighter faces, the same byte of its block"
    },
+   "_p1_seq0": {
+    "addr": "0x108232",
+    "type": "u8",
+    "note": "P1, the first fighter of the team in fighting order, as a fighter number: the order chosen before the match, in the player's block right after its team (0x108231, the MAME cheat Play with Rugal). In two games on the cabinet of 10 and 11 December 2026 and the robot's recording of 2026-11-15 (memory recordings): 19, 18, 20 as Robert, Ryo then Takuma came, 3, 5, 4 for Athena, Chin then Kensou. The order select writes 0 to 2 there for a moment: the team is shown only while it holds the fighter on screen"
+   },
+   "_p1_seq1": {
+    "addr": "0x108233",
+    "type": "u8",
+    "note": "P1, the second fighter of the team in fighting order, as a fighter number"
+   },
+   "_p1_seq2": {
+    "addr": "0x108234",
+    "type": "u8",
+    "note": "P1, the third fighter of the team in fighting order, as a fighter number"
+   },
+   "_p1_lost": {
+    "addr": "0x108268",
+    "type": "u8",
+    "zero_from": "0x80",
+    "note": "P1, fighters already beaten: 0, 1, 2 through a match, one more as the next fighter comes in, seconds after the K.O.; 0xFF between two matches, read 0 (the only byte of the memory that counts them in the same recordings)"
+   },
+   "_p2_seq0": {
+    "addr": "0x108432",
+    "type": "u8",
+    "note": "P2, the first fighter of the team in fighting order, as a fighter number"
+   },
+   "_p2_seq1": {
+    "addr": "0x108433",
+    "type": "u8",
+    "note": "P2, the second fighter of the team in fighting order, as a fighter number"
+   },
+   "_p2_seq2": {
+    "addr": "0x108434",
+    "type": "u8",
+    "note": "P2, the third fighter of the team in fighting order, as a fighter number"
+   },
+   "_p2_lost": {
+    "addr": "0x108468",
+    "type": "u8",
+    "zero_from": "0x80",
+    "note": "P2, fighters already beaten, the same byte of its block"
+   },
+   "_pow": {
+    "addr": "0x108219",
+    "type": "u8",
+    "note": "P1 power gauge as the game holds it, for the panel under the name: full at 0x7F, and the game writes MAXIMUM exactly while it reads so (three times for the computer in the game of 10 December 2026, six to ten seconds each, then it empties in a second); bit 0 of 0x1081E5 is set with it"
+   },
+   "_pow_p2": {
+    "addr": "0x108419",
+    "type": "u8",
+    "note": "P2 power gauge as the game holds it, the same byte of its block"
+   },
+   "_dm": {
+    "addr": "0x10825D",
+    "type": "u8",
+    "note": "P1, 3 from the button of a desperation move to its end, 0 the rest of the time: five desperation moves in the game of 11 December 2026 (three Ryuuko Ranbu of Robert, two Tekkyuu Dai Bousou of Chang, memory recording and 100 screenshots), and never set in the rest of the three recordings, seventeen minutes with special moves and MAXIMUM; the panel says DM ! from its bit 0"
+   },
+   "_dm_p2": {
+    "addr": "0x10845D",
+    "type": "u8",
+    "note": "P2, 3 while a desperation move runs, the same byte of its block (Chang's two)"
+   },
+   "_p1_act": {
+    "addr": "0x108172",
+    "type": "u16",
+    "note": "P1, what the fighter is doing, the number next to its fighter number: 0 standing, 1 and 2 walking, 0x6B charging the gauge, 0x70 and up its special moves (Robert: 0x70 Ryuugeki Ken, 0x7E Gen'ei Kyaku, 0x88 then 0x89 Ryuuko Ranbu, the same recordings). Not shown: written in the captures to learn each fighter's numbers"
+   },
+   "_p2_act": {
+    "addr": "0x108372",
+    "type": "u16",
+    "note": "P2, what the fighter is doing, the same number of its block"
+   },
    "_screen": {
     "addr": "0x108586",
     "type": "u16",
@@ -179,6 +256,13 @@
     "_screen",
     28742
    ]
+  },
+  "round": {
+   "sum": [
+    "_p1_lost",
+    "_p2_lost"
+   ],
+   "note": "the round of the match, one more at each fighter beaten, as in The King of Fighters 2002: the count, the next fighter and the timer of the round change together in the memory recorded"
   },
   "p1_char": {
    "value": "_p1_chr",
@@ -245,6 +329,11 @@
   }
  },
  "hd": {
+  "pow_full": 127,
+  "extra_only": true,
+  "lost_with_next": true,
+  "red_health": 30.5,
+  "gauge_note": "the game has one gauge and no stock, as the Extra mode of The King of Fighters '97 and '98 (\"extra_only\"): MAXIMUM while it is full (0x7F, \"pow_full\"), and a desperation move can come out then, or while the life bar flashes red, with any gauge. The bar flashes under 0x40 of 0xCF, 63 and less (\"red_health\", 30.5 %): on the screenshots of the games of 10 and 11 December 2026 it is red at 63, 57 and 51 and never at 64, 66 or 77, and Robert's Ryuuko Ranbu came out at 63 and at 57 with the gauge far from full. No stronger desperation move with both: DM ! only. The count of the fighters beaten goes up as the next one comes in, seconds after the K.O. (\"lost_with_next\"): the next fighter's band comes with its name",
   "stages": [
    "fight_jungle",
    "fight_kof_china",
@@ -466,6 +555,88 @@
    {"name": "HYAKURETSU BINTA", "cmd": "623", "btn": "A/C", "kind": "special", "when": "close"},
    {"name": "HAOH SHOUKOU KEN", "cmd": "641236", "btn": "A/C", "kind": "special"},
    {"name": "HIEN HOU'OU KYAKU", "cmd": "6463214", "btn": "B+C", "kind": "super"}
+  ]
+ },
+ "buttons": {
+  "A": "LP",
+  "B": "LK",
+  "C": "HP",
+  "D": "HK",
+  "note": "names of the buttons on the HD screen, as in The King of Fighters '98"
+ },
+ "moves": {
+  "note": "the desperation move of each fighter, shown under the name and brought forward when one can come out (MAXIMUM or the life flashing red): numpad notation for a fighter facing right, a letter for a button, B+C both at once, \"hold\" the steps to keep held (a charge); the supers of \"specials\" below, from the command list of MAME (command.dat 0.273). Robert's and Chang's came out as written in the game of 11 December 2026",
+  "ANDY": [
+   {"name": "CHOU REPPA DAN", "cmd": "236", "btn": "B+D", "hold": [0]}
+  ],
+  "ATHENA": [
+   {"name": "SHINING CRYSTAL BIT", "cmd": "4632147", "btn": "B+C"}
+  ],
+  "BENIMARU": [
+   {"name": "RAIKOU KEN", "cmd": "236236", "btn": "C"}
+  ],
+  "BRIAN": [
+   {"name": "BIG BANG TACKLE", "cmd": "21463214", "btn": "C"}
+  ],
+  "CHANG": [
+   {"name": "TEKKYUU DAI BOUSOU", "cmd": "2363214", "btn": "C"}
+  ],
+  "CHIN": [
+   {"name": "GOURAN ENPOU", "cmd": "236236", "btn": "C"}
+  ],
+  "CHOI": [
+   {"name": "SHIN! CHOUZETSU TATSUMAKI SHINKUU ZAN", "cmd": "4128", "btn": "B+C", "hold": [0]}
+  ],
+  "CLARK": [
+   {"name": "ULTRA ARGENTINE BACKBREAKER", "cmd": "6321463214", "btn": "C", "when": "close"}
+  ],
+  "DAIMON": [
+   {"name": "JIGOKU GOKURAKU OTOSHI", "cmd": "6321463214", "btn": "C", "when": "close"}
+  ],
+  "HEAVY D!": [
+   {"name": "D. CRAZY", "cmd": "2363214", "btn": "C"}
+  ],
+  "HEIDERN": [
+   {"name": "FINAL BRINGER", "cmd": "4128", "btn": "B+C", "hold": [0]}
+  ],
+  "JOE": [
+   {"name": "SCREW UPPER", "cmd": "641236", "btn": "B+C"}
+  ],
+  "KENSOU": [
+   {"name": "SHINRYUU TENBU KYAKU", "cmd": "23646", "btn": "D"}
+  ],
+  "KIM": [
+   {"name": "HOU'OU KYAKU", "cmd": "21416", "btn": "B+D"}
+  ],
+  "KING": [
+   {"name": "ILLUSION DANCE", "cmd": "463214", "btn": "B+D"}
+  ],
+  "KYO": [
+   {"name": "URA 108 SHIKI: OROCHINAGI", "cmd": "2141236", "btn": "C"}
+  ],
+  "LUCKY": [
+   {"name": "HELL BOUND", "cmd": "21416", "btn": "B+C"}
+  ],
+  "MAI": [
+   {"name": "CHOU HISSATSU SHINOBI BACHI", "cmd": "616", "btn": "B+C"}
+  ],
+  "RALF": [
+   {"name": "BARIBARI VULCAN PUNCH", "cmd": "146", "btn": "C", "hold": [0]}
+  ],
+  "ROBERT": [
+   {"name": "RYUUKO RANBU", "cmd": "2363214", "btn": "C"}
+  ],
+  "RYO": [
+   {"name": "RYUUKO RANBU", "cmd": "2363214", "btn": "C"}
+  ],
+  "TAKUMA": [
+   {"name": "RYUUKO RANBU", "cmd": "23646", "btn": "A+C"}
+  ],
+  "TERRY": [
+   {"name": "POWER GEYSER", "cmd": "21416", "btn": "B+C"}
+  ],
+  "YURI": [
+   {"name": "HIEN HOU'OU KYAKU", "cmd": "6463214", "btn": "B+C"}
   ]
  }
 }

@@ -79,6 +79,22 @@ def max_dm_free(game):
     return isinstance(hd, dict) and hd.get("max_dm_free") is True
 
 
+def extra_only(game):
+    """True for a game with the gauge of Extra and nothing else ("extra_only" in hd, The King of Fighters '94): MAXIMUM
+    while it is full, a desperation move then or with the life flashing red, no stock, no mode to choose and no stronger
+    desperation move. / Un jeu qui n'a que la jauge du mode Extra : pas de stock, pas de mode, pas de SDM."""
+    hd = (game or {}).get("hd") if isinstance(game, dict) else None
+    return isinstance(hd, dict) and hd.get("extra_only") is True
+
+
+def red_health(game):
+    """The health, in %, from which the life bar flashes red: 25, or "red_health" in hd (30.5 in The King of Fighters
+    '94, whose bar flashes under 0x40 of 0xCF). / La vie à partir de laquelle la barre clignote en rouge."""
+    hd = (game or {}).get("hd") if isinstance(game, dict) else None
+    v = hd.get("red_health") if isinstance(hd, dict) else None
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 else RED_HEALTH
+
+
 def stick(byte, low=False):
     """The numpad direction (5 at rest) of a BIOS input byte: bit 0 up, 1 down, 2 left, 3 right. / La direction."""
     if low:
@@ -183,6 +199,8 @@ class Moves:
         self.key = None
         self.icons = {}
         self.pow_full = FULL_POW
+        self.only = False            # the gauge of Extra and nothing else ('94) / la jauge d'Extra et rien d'autre
+        self.red = RED_HEALTH        # the health from which the life flashes red / la vie qui clignote en rouge
 
     def reset(self):
         self.sides = {"p1": Side(), "p2": Side()}
@@ -205,6 +223,18 @@ class Moves:
                 steps = parse_cmd(m["cmd"])
                 if len(steps) >= 2:
                     out.append((str(m.get("name", "")), steps, str(m.get("btn", "P"))))
+        return out[:3]
+
+    def holds(self, game, name):
+        """For each row of rows(), the steps to keep held (a charge, "hold" in the game file). / Les étapes à maintenir."""
+        moves = (game or {}).get("moves") if isinstance(game, dict) else None
+        if not isinstance(moves, dict) or not isinstance(name, str):
+            return []
+        out = []
+        for m in moves.get(name.upper()) or moves.get(name) or []:
+            if isinstance(m, dict) and m.get("cmd") and len(parse_cmd(m["cmd"])) >= 2:
+                h = m.get("hold")
+                out.append({int(i) for i in h if isinstance(i, int) and not isinstance(i, bool)} if isinstance(h, list) else set())
         return out[:3]
 
     def skip(self, hist):
@@ -234,6 +264,7 @@ class Moves:
                     # test 52) / les touches lues avant le premier combat du jeu sont laissées : la mémoire donnée
                     # pendant le chargement (0xFD) faisait lire toutes les touches de son KOF '98 à l'envers
         self.pow_full = full_pow(game)
+        self.only, self.red = extra_only(game), red_health(game)
         for side in ("p1", "p2"):
             sd = self.sides[side]
             suf = "" if side == "p1" else "_p2"
@@ -267,6 +298,8 @@ class Moves:
         pow_, mode, maxv, raw = (_n(vals.get(k + suf)) for k in ("_pow", "_pmode", "_maxv", "_stock"))
         stock = _stock(vals, suf)
         tag = side.upper()
+        if self.only:
+            mode = sd.mode = 1                                    # no mode to read nor to write in the log / pas de mode
         if raw is not None and raw != sd.stock_raw and (stock is None or sd.stock_raw is None or not 0 <= sd.stock_raw <= 5):
             self.log(f"Combat, {tag} stock lu 0x{int(raw):02X}" + ("" if stock is not None else ", hors de 0 à 5"),
                      f"Fight, {tag} stock read 0x{int(raw):02X}" + ("" if stock is not None else ", outside 0 to 5"))
@@ -299,13 +332,15 @@ class Moves:
             if pow_ >= self.pow_full and (sd.pow is None or sd.pow < self.pow_full) and sd.max_on is None:
                 sd.max_on, sd.max_seen, sd.max_extra = now, False, True
                 self.log(f"Combat, {tag} jauge pleine, MAX (0x{int(pow_):02X})", f"Fight, {tag} gauge full, MAX (0x{int(pow_):02X})")
-            elif sd.max_on is not None and sd.max_extra and sd.pow is not None and sd.pow - pow_ >= 0x20:
+            elif (sd.max_on is not None and sd.max_extra and sd.pow is not None and sd.pow - pow_ >= 0x20
+                  and not self.only):                             # '94 empties it in a second when MAXIMUM ends, and
+                # tells its desperation moves by its own flag / '94 la vide en une seconde à la fin du MAXIMUM
                 self.log(f"Combat, {tag} jauge 0x{int(sd.pow):02X} -> 0x{int(pow_):02X} d'un coup",
                          f"Fight, {tag} gauge 0x{int(sd.pow):02X} -> 0x{int(pow_):02X} at once")
                 self._spent(side, sd, now, vals, game)            # used by a desperation move / prise par un coup
                 sd.max_on = None
-            elif sd.max_on is not None and sd.max_extra and pow_ <= 0x04:
-                sd.max_on = None
+            elif sd.max_on is not None and sd.max_extra and (pow_ <= 0x04 or (self.only and pow_ < self.pow_full)):
+                sd.max_on = None                                  # '94: over as soon as the gauge leaves its top / fini
                 self.log(f"Combat, {tag} fin du MAX (jauge vide)", f"Fight, {tag} MAX over (gauge empty)")
         if mode != 1 and maxv is not None:
             # Advanced: MAX while its timer runs, whatever the buttons (1.32 test 8c) / MAX tant que son chrono tourne
@@ -395,6 +430,11 @@ class Moves:
             return
         sd.press = (t, new)
         att = self._best(side, sd, t, game, vals, final=True, buttons=new)
+        r = sd.result
+        if att is not None and r is not None and r[2] in ("DM !", "SDM !") and abs(t - r[0]) < 0.3:
+            return                                                # the button of the move just told: the game's flag was
+            # read a moment before the button that caused it, the two being read apart (1.41 test 11) / le bouton du coup
+            # qui vient d'être annoncé : le témoin du jeu a été lu juste avant le bouton, les deux étant lus à part
         if att is not None:
             sd.attempt = (t,) + att
             sd.result = None
@@ -433,7 +473,7 @@ class Moves:
             return                                                # the same move heard twice, its flag and its stock
                                                                   # le même coup entendu deux fois, drapeau et stock
         if now - sd.abc_t < CONFIRM and (att is None or att[0] < sd.abc_t + 0.1):
-            if _n(vals.get("_pmode" + ("" if side == "p1" else "_p2"))) == 1:
+            if self.only or _n(vals.get("_pmode" + ("" if side == "p1" else "_p2"))) == 1:
                 return                                            # Extra: A+B+C charges the gauge / charge la jauge
             mv = _n(vals.get("_maxv" + ("" if side == "p1" else "_p2")))
             if mv is None:
@@ -467,8 +507,10 @@ class Moves:
                     return
                 att = (now,) + found
         t, row, states, full, mir = att
-        extra = _n(vals.get("_pmode" + ("" if side == "p1" else "_p2"))) == 1
-        if extra:
+        extra = self.only or _n(vals.get("_pmode" + ("" if side == "p1" else "_p2"))) == 1
+        if self.only:
+            sdm = False                                           # '94 has no stronger one / '94 n'en a pas de plus fort
+        elif extra:
             h = _n(vals.get("health" if side == "p1" else "health_p2"))
             sdm = h is not None and h <= RED_HEALTH               # Extra: MAX and the health in the red / MAX et vie rouge
         else:
@@ -481,7 +523,7 @@ class Moves:
         sd.spent_t = now                                          # only a move told: the stock of MAX is not one (2002, its
         # flag a moment after B+C, 1.33 test 50) / seulement un coup dit : le stock du MAX n'en est pas un
         sd.attempt = None
-        if sdm or extra or (free and sd.max_on is not None):
+        if sdm or (extra and not self.only) or (free and sd.max_on is not None):
             sd.max_on = None                                      # an SDM ends MAX, Extra's is used, and in 2002 a desperation
                                                                   # move too / le MAX fini, et dans 2002 par un coup aussi
         self._log_try(side, vals, None, row, states, word.rstrip(" !"))
@@ -554,9 +596,9 @@ class Moves:
         suf = "" if side == "p1" else "_p2"
         if sd.max_on is not None:
             return True
-        if _n(vals.get("_pmode" + suf)) == 1:                     # Extra
+        if self.only or _n(vals.get("_pmode" + suf)) == 1:        # Extra
             pow_ = _n(vals.get("_pow" + suf))
-            return (pow_ is not None and pow_ >= self.pow_full) or (health is not None and 0 < health <= RED_HEALTH)
+            return (pow_ is not None and pow_ >= self.pow_full) or (health is not None and 0 < health <= self.red)
         stock = _stock(vals, suf)
         return stock is not None and stock >= 1
 
@@ -674,7 +716,7 @@ def stock_max(game):
     return v if isinstance(v, int) and not isinstance(v, bool) and v > 0 else None
 
 
-def badge(stock, slots, extra, maxed, red):
+def badge(stock, slots, extra, maxed, red, only=False):
     """The badge says why a desperation move can come out (1.32 test 4): MAX when every stock is lit, as the game says it,
     MAX ACTIVÉ for the MAX of A+B+C (test 8). / La pastille dit pourquoi un coup peut sortir : MAX quand tous les
     stocks sont allumés, comme le dit le jeu, MAX ACTIVÉ pour le MAX de A+B+C. Returns (word, colour, ink)."""
@@ -683,9 +725,11 @@ def badge(stock, slots, extra, maxed, red):
     if maxed and not extra:
         return tr("MAX ACTIVÉ", "MAX ON"), GOLD, (40, 24, 0)
     if maxed or (slots and stock >= slots):
-        return "MAX", GOLD, (40, 24, 0)
+        return "MAXIMUM" if only else "MAX", GOLD, (40, 24, 0)    # '94 writes MAXIMUM / '94 écrit MAXIMUM
     if red:
         return "VIE ROUGE", (230, 50, 40), WHITE
+    if only:
+        return "POW", CREAM, (10, 14, 28)                         # no mode to name: the gauge, as the game calls it
     if extra:
         return "EXTRA", CREAM, (10, 14, 28)
     if stock is not None:
@@ -702,7 +746,8 @@ def draw_panel(hd, screen, moves, side, vals, game, name, x0, x1, y0, now, lost,
     sd = moves.sides[side]
     suf = "" if side == "p1" else "_p2"
     rows = moves.rows(game, name)
-    extra = _n(vals.get("_pmode" + suf)) == 1
+    only = extra_only(game)
+    extra = only or _n(vals.get("_pmode" + suf)) == 1
     pow_ = _n(vals.get("_pow" + suf))
     stock = _stock(vals, suf)
     avail = bool(rows) and (moves.available(side, vals, health) or moves.showing(side, now))
@@ -715,12 +760,12 @@ def draw_panel(hd, screen, moves, side, vals, game, name, x0, x1, y0, now, lost,
     down = S(36) if tall else 0
     book = getattr(hd, "book", None) if tall else None            # the book of moves (hd_book): the badge, the gauge and
     h = book["h"] if book else panel_height(hd, n) + down         # the inputs alone, on the top edge of a panel of its height
-    red = extra and health is not None and 0 < health <= RED_HEALTH  # Extra: the life flashing red / la vie en rouge
+    red = extra and health is not None and 0 < health <= red_health(game)   # Extra: the life flashing red / en rouge
     edge = GOLD if maxed else (230, 60, 40) if red else (120, 90, 40)
     screen.blit(_plate(moves, hd, int(x1 - x0), int(h), edge, S(18)), (int(x0), int(y0)))
     fixed = stock_max(game)
     slots = stock_slots(stock, lost, extra, fixed)
-    word, bcol, ink = badge(stock, None if fixed else slots, extra, maxed, red)   # '97 says no MAX at three stocks
+    word, bcol, ink = badge(stock, None if fixed else slots, extra, maxed, red, only)   # '97: no MAX at three stocks
     chip = 0
     if word:
         t = hd.text(word, "black", S(20), ink, glow=0)
@@ -737,7 +782,7 @@ def draw_panel(hd, screen, moves, side, vals, game, name, x0, x1, y0, now, lost,
     mv = _n(vals.get("_maxv" + suf))
     if maxed and not extra and mv is not None:                    # MAX: its timer in the bar, as the game shows it
         fill = max(0.0, min(1.0, mv / maxv_full(game)))           # le MAX : son chrono dans la barre, comme le jeu
-    gbw, gbh = (S(150) if extra and not n else S(72)), S(18)    # Extra has no squares: a longer bar / une barre plus longue
+    gbw, gbh = (S(150) if extra and (only or not n) else S(72)), S(18)   # Extra has no squares: a longer bar
     q = S(22)
     gx = x0 + S(18) + (chip if book else 0)
     if book:                                                      # on the edge: its own dark ground / son fond sombre

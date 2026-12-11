@@ -217,14 +217,18 @@ def _specials(hd, screen, moves, sd, cards, lay, names, xa, top, bottom, now):
                 hd.put(screen, wt, end + S(8), y + ch * 0.70, "left", "middle")
 
 
-def _states(moves, side, rows, avail, now):
+def _states(moves, side, rows, avail, now, holds=()):
     out = []
     for k, (nm, cmd, btn) in enumerate(rows):
         states, tag, tcol, mir = moves.row_states(side, k, len(cmd), now)
         if not avail:                                             # none can come out now: nothing lit / rien d'allumé
             states, tag = ["dim"] * len(cmd), None
         steps = [MIRROR[c] for c in cmd] if mir else list(cmd)
-        out.append((nm, steps, states, tag, tcol, [[b for b in CLASS.get(btn, btn) if b in BTN_COL]]))
+        if "+" in btn or "/" in btn:                              # B+C: both at once, a + between them / les deux ensemble
+            groups = [g for g in ([b for b in grp if b in BTN_COL] for grp in _buttons(btn)) if g]
+        else:
+            groups = [[b for b in CLASS.get(btn, btn) if b in BTN_COL]]
+        out.append((nm, steps, states, tag, tcol, groups, holds[k] if k < len(holds) else ()))
     return out
 
 
@@ -233,7 +237,7 @@ def _cards(hd, screen, moves, lines, avail, maxed, names, xa, xb, top, bottom, n
     S, n = hd.S, len(lines)
     ch = min(S(62), (bottom - top) / n)
     nf = int(_lerp(S(15), S(19), k))
-    for i, (nm, steps, states, tag, tcol, groups) in enumerate(lines):
+    for i, (nm, steps, states, tag, tcol, groups, held) in enumerate(lines):
         x, y = xa + S(8), top + i * ch
         lit = tag is not None or any(st == "ok" for st in states)
         if avail:                                                 # one can come out: the card comes forward / passe devant
@@ -248,7 +252,7 @@ def _cards(hd, screen, moves, lines, avail, maxed, names, xa, xb, top, bottom, n
             hd.put(screen, hd.text(tag, "black", S(18), tcol, glow=0.4), x + w + S(10), y + ch * 0.28, "left", "middle")
         slots = len(steps) + sum(len(g) for g in groups)
         r, sp = _fit(hd, slots, len(groups), xb - xa - S(18), min(int(_lerp(S(11), S(17), k)), int(ch * 0.27)), S(7))
-        _command(hd, screen, moves, x, y + ch * 0.70, r, sp, steps, groups, names, states=states, bright=avail)
+        _command(hd, screen, moves, x, y + ch * 0.70, r, sp, steps, groups, names, states=states, held=held, bright=avail)
 
 
 def _plate_dm(hd, screen, moves, lines, avail, maxed, names, who, color, x0, x1, y0, y1, now, k):
@@ -257,7 +261,8 @@ def _plate_dm(hd, screen, moves, lines, avail, maxed, names, who, color, x0, x1,
     S, n = hd.S, len(lines)
     edge = GOLD if avail else (120, 90, 40)
     screen.blit(_plate(moves, hd, int(x1 - x0), int(y1 - y0), edge, S(18)), (int(x0), int(y0)))
-    word = tr(f"COUPS DÉSESPÉRÉS DE {who}", f"DESPERATION MOVES OF {who}")
+    word = (tr(f"COUP DÉSESPÉRÉ DE {who}", f"DESPERATION MOVE OF {who}") if n == 1
+            else tr(f"COUPS DÉSESPÉRÉS DE {who}", f"DESPERATION MOVES OF {who}"))
     t = hd.text(word, "black", S(18), (10, 14, 28), glow=0)
     bw, bh = int(t["w"] + S(22)), S(26)
     screen.blit(_plate(moves, hd, bw, bh, color, bh // 2, fill=(*color, 255)), (int(x0 + S(14)), int(y0 - bh / 2)))
@@ -269,19 +274,19 @@ def _plate_dm(hd, screen, moves, lines, avail, maxed, names, who, color, x0, x1,
     # les noms prennent la place du plus long, pas plus, pour qu'une longue commande garde de grosses flèches
     nroom = min(S(280), max(_wide(hd, nm, nf) for nm, *_ in lines) + S(4))
     tagw, fits = S(86), []
-    for nm, steps, states, tag, tcol, groups in lines:
+    for nm, steps, states, tag, tcol, groups, _ in lines:
         slots = len(steps) + sum(len(g) for g in groups)
         r, sp = _fit(hd, slots, len(groups), x1 - x0 - nroom - S(44) - tagw, min(int(_lerp(S(11), S(20), k)), int(ch * 0.42)), S(8))
         fits.append((r, sp, _width(slots, len(groups), r, sp)))
     xn = x0 + S(16) + nroom + max(0, (x1 - x0 - S(44) - nroom - tagw - max(f[2] for f in fits)) / 2)   # in the middle of the plate
-    for i, (nm, steps, states, tag, tcol, groups) in enumerate(lines):
+    for i, (nm, steps, states, tag, tcol, groups, held) in enumerate(lines):
         y = top + (i + 0.5) * ch
         lit = tag is not None or any(st == "ok" for st in states)
         col = (GOLD if maxed or lit else CREAM) if avail else PALE
         nm, size = _name(hd, nm, nf, nroom, S(12))
         hd.put(screen, hd.text(nm, "xbold", size, col, glow=0.35 if avail else 0), xn, y, "right", "middle")
         r, sp, _ = fits[i]
-        x = _command(hd, screen, moves, xn + S(12), y, r, sp, steps, groups, names, states=states, bright=avail)
+        x = _command(hd, screen, moves, xn + S(12), y, r, sp, steps, groups, names, states=states, held=held, bright=avail)
         if tag:
             hd.put(screen, hd.text(tag, "black", S(24), tcol, glow=0.4), x + S(8), y, "left", "middle")
 
@@ -301,7 +306,7 @@ def draw_book(hd, header, screen, moves, side, vals, game, name, x0, x1, y0, y1,
     ease[0] += ((1.0 if avail else 0.0) - ease[0]) * min(1.0, max(0.0, now - ease[1]) * 9.0)
     ease[1] = now
     k = ease[0]
-    lines = _states(moves, side, rows, avail, now)
+    lines = _states(moves, side, rows, avail, now, moves.holds(game, name))
     mirrored = moves.row_states(side, len(rows) + 1, 1, now)[3] if not sd.live and not sd.attempt else side == "p2"
     cards = _deck(fighter_rows(game, name)[0], mirrored)
     top, bottom = y0 + S(24), y1 - S(6)

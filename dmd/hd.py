@@ -1669,6 +1669,13 @@ class HDRenderer:
             seq = [vals.get(f"_{side}_seq{i}") for i in range(3)]
             if any(c is None for c in seq):
                 return None
+            # the fighter on screen, read apart, must be one of them: The King of Fighters '94 writes 0 to 2 there while
+            # the order is chosen, which would name three fighters of another team for a moment (1.41 test 11) / le
+            # combattant à l'écran, lu à part, doit en être : '94 y écrit 0 à 2 pendant le choix de l'ordre
+            spec = (eng.derived or {}).get(side + "_char")
+            cur = vals.get(spec["value"]) if isinstance(spec, dict) and isinstance(spec.get("value"), str) else None
+            if cur is not None and cur not in seq:
+                return None
             chars, orders = seq, [0, 1, 2]
         out = []
         for k, o in enumerate(orders):
