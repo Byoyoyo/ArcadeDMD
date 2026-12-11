@@ -76,7 +76,10 @@ def check_layout():
         for name in fighters:
             cards = hd_book._deck(fighter_rows(g, name)[0], False)
             assert cards, f"{key} {name}: no special move to show"
-            held(f"{key} {name}, alone", cards, S(PANEL - 16), 11, 15, True)
+            # eight cards with names of more than 24 letters (Bao's PSYCHO BALL ATTACK: AIR FRONT, Jhun's stances, '99
+            # and 2000) are written whole and a little smaller / des noms très longs sont écrits entiers, un peu plus petits
+            long = max(len(c[4]) for c in cards) > 24
+            held(f"{key} {name}, alone", cards, S(PANEL - 16), 11, 13 if long else 15, True)
             span = S(PANEL - 24)
             held(f"{key} {name}, two players", cards, span - S(hd_book.BESIDE), 9, 12, False)
             wd = hd_book.forward_width(hd, cards, span, HEIGHT)
