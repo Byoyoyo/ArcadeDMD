@@ -1655,6 +1655,20 @@ class HDRenderer:
         names = ((eng.derived or {}).get(side + "_char") or {}).get("names")
         if not isinstance(names, dict) or not self.real_team(eng, side):
             return None
+        hdd = self._game(eng).get("hd")
+        if isinstance(hdd, dict) and hdd.get("tag_team") is True:
+            # a match fought in one go (The King of Fighters 2003): the three as the game lists them, each one beaten or
+            # not on its own ("_out"), the one in the ring ("_ring") changing at will / un match joué d'une traite : les
+            # trois comme le jeu les liste, chacun battu ou non, celui qui est dans le ring changeant à volonté
+            ring = _num(vals.get(f"_{side}_ring"))
+            out = []
+            for k in range(3):
+                c = vals.get(f"_{side}_ch{k}")
+                n = names.get(str(c)) if c is not None else None
+                if n is None or ring is None:
+                    return None
+                out.append((n, "done" if _num(vals.get(f"_{side}_out{k}")) == 1 else ("now" if k == int(ring) else "next")))
+            return out
         chars = [vals.get(f"_{side}_ch{i}") for i in range(4)]
         orders = [vals.get(f"_{side}_ord{i}") for i in range(3)]
         lost = _num(vals.get(f"_{side}_lost"))

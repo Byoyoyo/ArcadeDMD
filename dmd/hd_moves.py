@@ -91,9 +91,13 @@ def maxv_full(game):
 
 
 def max_buttons(game):
-    """The buttons that start MAX: A+B+C in '98 and '97, B+C in 2002 ("max_buttons" in hd). / Les boutons du MAX."""
+    """The buttons that start MAX: A+B+C in '98 and '97, B+C in 2002 ("max_buttons" in hd); none in a game with no MAX
+    mode (an empty "max_buttons", The King of Fighters 2003, where B+C calls the next fighter in). / Les boutons du MAX ;
+    aucun dans un jeu sans mode MAX ("max_buttons" vide, 2003, où B+C fait entrer le combattant suivant)."""
     hd = (game or {}).get("hd") if isinstance(game, dict) else None
     v = hd.get("max_buttons") if isinstance(hd, dict) else None
+    if v == "":
+        return set()
     if isinstance(v, str) and len(v) >= 2 and set(v) <= set("ABCD"):
         return set(v)
     return {"A", "B", "C"}
@@ -254,6 +258,25 @@ class Moves:
         self.per_red = False         # there, a stronger move with a stock and the red life ('99) / un SDM, vie rouge
         self.per_many = None         # or with this many stocks at once (2000, 2001) / ou avec autant de stocks d'un coup
         self.flag_only = False       # the game's flag alone tells a desperation move / seul le drapeau du jeu le dit
+        self.pow_lost = 0            # Extra: the gauge is this much shorter for each teammate beaten ('98) / plus courte
+
+    def extra_full(self, vals, suf):
+        """The gauge of Extra when full. The King of Fighters '98 makes it shorter for each teammate beaten ("pow_lost" in
+        hd, 0x20): 0xA0 for the first fighter, 0x80 for the second, where its MAXIMUM started in a game on the cabinet of
+        12 December 2026. / La jauge d'Extra quand elle est pleine : '98 la raccourcit à chaque équipier battu."""
+        if not self.pow_lost:
+            return self.pow_full
+        lost = _n(vals.get("_p1_lost" if not suf else "_p2_lost"))
+        lost = int(lost) if lost is not None and 0 <= lost <= 2 else 0
+        return max(self.pow_lost, self.pow_full - self.pow_lost * lost)
+
+    def extra_max(self, sd, vals, suf, pow_):
+        """Extra: MAXIMUM is on. / Extra : le MAXIMUM est lancé."""
+        if sd.max_on is not None:
+            return True
+        if self.pow_lost and _n(vals.get("_maxv" + suf)) is not None:
+            return False                                          # '98: its timer tells it / son chrono le dit
+        return pow_ is not None and pow_ >= self.extra_full(vals, suf)
 
     def gauge(self, vals, suf):
         """(the gauge, the stocks) as the panel shows them. In a game whose gauge holds its stocks, the stocks are its
@@ -356,6 +379,8 @@ class Moves:
         self.only, self.red = extra_only(game), red_health(game)
         hd_ = game.get("hd") if isinstance(game, dict) else None
         self.only_sdm = self.only and isinstance(hd_, dict) and hd_.get("sdm") is True
+        lostv = hd_.get("pow_lost") if isinstance(hd_, dict) else None
+        self.pow_lost = lostv if isinstance(lostv, (int, float)) and not isinstance(lostv, bool) and lostv > 0 else 0
         self.per = None if self.only else stock_gauge(game)
         self.per_top = stock_max(game) or 3
         self.per_red = bool(self.per) and isinstance(hd_, dict) and hd_.get("sdm") is True
@@ -438,7 +463,14 @@ class Moves:
         if mode == 1 and pow_ is not None:
             # Extra: the gauge full is MAX, until it is empty or a desperation move uses it all at once (1.32 test 3)
             # Extra : la jauge pleine, c'est le MAX, jusqu'à ce qu'elle soit vide ou qu'un coup désespéré la prenne d'un coup
-            if pow_ >= self.pow_full and (sd.pow is None or sd.pow < self.pow_full) and sd.max_on is None:
+            full = self.extra_full(vals, suf)
+            # '98 ("pow_lost"): its own timer starting tells MAXIMUM, not the gauge, which a round can leave above the
+            # shorter full of the next fighter (0x84 kept against 0x80, no MAXIMUM in the game) / '98 : c'est son chrono
+            # qui démarre qui dit le MAXIMUM, pas la jauge, qu'un round peut laisser au-dessus du plein du suivant
+            by_timer = bool(self.pow_lost) and maxv is not None
+            timer = by_timer and sd.maxv is not None and maxv >= MAXV_ON > sd.maxv
+            filled = not by_timer and pow_ >= full and (sd.pow is None or sd.pow < full)
+            if (filled or timer) and sd.max_on is None:
                 sd.max_on, sd.max_seen, sd.max_extra = now, False, True
                 self.log(f"Combat, {tag} jauge pleine, MAX (0x{int(pow_):02X})", f"Fight, {tag} gauge full, MAX (0x{int(pow_):02X})")
             elif (sd.max_on is not None and sd.max_extra and sd.pow is not None and sd.pow - pow_ >= 0x20
@@ -448,7 +480,7 @@ class Moves:
                          f"Fight, {tag} gauge 0x{int(sd.pow):02X} -> 0x{int(pow_):02X} at once")
                 self._spent(side, sd, now, vals, game)            # used by a desperation move / prise par un coup
                 sd.max_on = None
-            elif sd.max_on is not None and sd.max_extra and (pow_ <= 0x04 or (self.only and pow_ < self.pow_full)):
+            elif sd.max_on is not None and sd.max_extra and (pow_ <= 0x04 or (self.only and pow_ < full)):
                 sd.max_on, sd.max_end = None, now                 # '94: over as soon as the gauge leaves its top / fini
                 self.log(f"Combat, {tag} fin du MAX (jauge vide)", f"Fight, {tag} MAX over (gauge empty)")
         if mode != 1 and maxv is not None:
@@ -532,7 +564,7 @@ class Moves:
         if not new:
             return
         mb = max_buttons(game)
-        if mb <= btn:
+        if mb and mb <= btn:
             if t - sd.abc_t > 2.0:
                 self.log(f"Combat, {side.upper()} {'+'.join(sorted(mb))}", f"Fight, {side.upper()} {'+'.join(sorted(mb))}")
             sd.abc_t = t                                          # A+B+C: MAX asked / MAX demandé
@@ -733,7 +765,7 @@ class Moves:
             return True
         pow_, stock = self.gauge(vals, suf)
         if self.only or _n(vals.get("_pmode" + suf)) == 1:        # Extra
-            return (pow_ is not None and pow_ >= self.pow_full) or (health is not None and 0 < health <= self.red)
+            return self.extra_max(sd, vals, suf, pow_) or (health is not None and 0 < health <= self.red)
         return stock is not None and stock >= 1
 
     def showing(self, side, now):
@@ -868,7 +900,7 @@ def badge(stock, slots, extra, maxed, red, only=False):
     if red and not extra and not maxed and stock:
         return "STOCK + VIE ROUGE", (230, 50, 40), WHITE          # '99: what its stronger move needs / ce qu'il faut au SDM
     if maxed or (slots and stock >= slots):
-        return "MAXIMUM" if only else "MAX", GOLD, (40, 24, 0)    # '94 writes MAXIMUM / '94 écrit MAXIMUM
+        return "MAXIMUM" if only or extra else "MAX", GOLD, (40, 24, 0)   # '94 and Extra write MAXIMUM / l'écrivent
     if red:
         return "VIE ROUGE", (230, 50, 40), WHITE
     if only:
@@ -894,7 +926,9 @@ def draw_panel(hd, screen, moves, side, vals, game, name, x0, x1, y0, now, lost,
     pow_, stock = moves.gauge(vals, suf)
     avail = bool(rows) and (moves.available(side, vals, health) or moves.showing(side, now))
     pfull = full_pow_of(game, vals, suf)
-    maxed = sd.max_on is not None or (extra and (pow_ or 0) >= pfull)
+    if extra and moves.pow_lost:                                  # '98: shorter for each teammate beaten / plus courte
+        pfull = moves.extra_full(vals, suf)
+    maxed = sd.max_on is not None or (extra and moves.extra_max(sd, vals, suf, pow_))
     tall = bool(getattr(hd, "tall", False)) and bool(rows)        # without the stage (1.41): the gauge on its line, the
     n = len(rows) if avail or tall else 0                         # moves under it all the time, pale until one can come out
     gap = S(34) if n <= 2 else S(27)
@@ -932,8 +966,9 @@ def draw_panel(hd, screen, moves, side, vals, game, name, x0, x1, y0, now, lost,
     if plus is not None and fixed and (stock or 0) >= fixed:      # 2001: every stock there, the bar full under its MAX
         fill = 1.0
     mv = _n(vals.get("_maxv" + suf))
-    if maxed and not extra and mv is not None:                    # MAX: its timer in the bar, as the game shows it
-        fill = max(0.0, min(1.0, mv / maxv_full(game)))           # le MAX : son chrono dans la barre, comme le jeu
+    if maxed and mv is not None and (not extra or (mv > 0 and not only)):   # MAX: its timer in the bar, as the game
+        fill = max(0.0, min(1.0, mv / maxv_full(game)))           # shows it, in Extra too once MAXIMUM is on ('98)
+        # le MAX : son chrono dans la barre, comme le jeu, en Extra aussi une fois le MAXIMUM lancé
     gbw, gbh = (S(150) if extra and (only or not n) else S(72)), S(18)   # Extra has no squares: a longer bar
     q = S(22)
     gx = x0 + S(18) + (chip if book else 0)

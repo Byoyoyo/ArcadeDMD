@@ -290,7 +290,7 @@ def replay(path, show_values=False, step=1 / 60, frames=(), out_dir=None):
         if fx.out != state["out"]:
             state["out"] = fx.out
             if fx.out:
-                note(fx.out[2] - 1000.0, f"VICTOIRE {fx.out[0].upper()} ({fx.out[1].upper()} éliminé)")
+                note(fx.out[2] - 1000.0, f"VICTOIRE {fx.out[0].upper()} " + ("(au temps)" if fx.out_time else f"({fx.out[1].upper()} éliminé)"))
         for side in ("p1", "p2"):                                    # the select screens: the picks shown (1.33)
             pick = hd.select_pick(eng, side) if fx.select and fx.sel_phase else None
             if pick != state["pick"].get(side):
