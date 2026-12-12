@@ -242,6 +242,7 @@ class FightFX:
         # lise vide, le compte lu barre levée l'avait déjà (une équipe éliminée après son deuxième combattant)
         self.lost_go = {"p1": None, "p2": None}
         self.lost_raw = {"p1": None, "p2": None}   # as last read / tel que lu la dernière fois
+        self.team_n = {"p1": 3, "p2": 3}           # the fighters each team fields / les combattants de chaque équipe
         self.next_wait = {"p1": None, "p2": None}  # the next fighter counted before the K.O.: its band waits / le suivant attend
         self.hold = {"p1": None, "p2": None}       # (name, beaten) shown until the band of the next one / montrés jusque-là
         self.humans = {"p1": True, "p2": False}    # who plays, the other side is the computer / qui joue
@@ -576,6 +577,7 @@ class FightFX:
                     self.lost_named[side] = lr
                 self.chars[side] = name
             self.lost_raw[side] = lr
+            self.team_n[side] = self.team_size(vals, side)
         h1, h2 = _n(vals.get("health")), _n(vals.get("health_p2"))
         self.health = {"p1": h1, "p2": h2}
         t = _n(vals.get("time"))
@@ -725,7 +727,8 @@ class FightFX:
                 # the last fighter of a team lost on time: the team is out too (1.31.1) / perdu au temps, éliminée aussi
                 loser = "p2" if h1 > h2 else "p1"
                 idx = self.lost_go.get(loser)
-                if idx is not None and idx >= 2 and (self.round_v is None or self.round_v >= 2):
+                last = self.team_n[loser] - 1
+                if idx is not None and idx >= last and (self.round_v is None or self.round_v >= last):
                     self._match_won(self.win[0], loser, now, 3.8)
                 self._round_over(self.win[0], now, 3.8)
             else:
@@ -986,9 +989,10 @@ class FightFX:
                     self.next_wait[victim] = now                         # just before / son suivant, compté juste avant
                 idx = self.lost_go.get(victim)
                 raw = self.lost_raw.get(victim)                          # counted just before: its third / son troisième
-                if ((idx is not None and idx >= 2) or (raw is not None and raw >= 3)) and (self.round_v is None or self.round_v >= 2):
-                    self._match_won(attacker, victim, now, 4.4 if perfect else 2.7)   # its third fighter: the team is
-                    # out, after the WIN and the PERFECT / son troisième combattant : l'équipe est éliminée, après le WIN
+                last = self.team_n[victim] - 1
+                if ((idx is not None and idx >= last) or (raw is not None and raw > last)) and (self.round_v is None or self.round_v >= last):
+                    self._match_won(attacker, victim, now, 4.4 if perfect else 2.7)   # its last fighter: the team is
+                    # out, after the WIN and the PERFECT / son dernier combattant : l'équipe est éliminée, après le WIN
                 self._round_over(attacker, now, 4.4 if perfect else 2.7)
 
     def _log_screens(self, vals, fs, sel):
@@ -1375,6 +1379,21 @@ class FightFX:
         if vs is not None and vals.get("p1_mode") == 1 and vals.get("p2_mode") == 1:
             return vs
         return _n(vals.get("backdrop"))
+
+    @staticmethod
+    def team_size(vals, side):
+        """The fighters a team fields: three, or as many as the game lists in fighting order where it lists up to four
+        ("_p1_seq3": The King of Fighters 2001, whose team of four fields one to four fighters, the others strikers,
+        their places at 0xFF). / Les combattants qu'une équipe aligne : trois, ou autant que le jeu en liste dans
+        l'ordre des combats là où il en liste jusqu'à quatre (2001 : un à quatre combattants, les autres strikers)."""
+        if f"_{side}_seq3" not in vals:
+            return 3
+        n = 0
+        for i in range(4):
+            v = _n(vals.get(f"_{side}_seq{i}"))
+            if v is not None and v != 0xFF:
+                n += 1
+        return n or 3
 
     @staticmethod
     def _first(vals, game, side):

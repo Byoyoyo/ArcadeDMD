@@ -23,7 +23,8 @@ HD = {"scene": str, "stages": list, "places": list, "fields": list, "field_y": l
       "max_buttons": str, "dynamic": bool, "hand": bool, "max_dm_free": bool, "fight_after": NUM, "ready_go": NUM,
       "health_drain": NUM, "boss_min": int, "maxv_full": int, "minor_idle": int, "minor_min": int, "pow_full": int,
       "show_time": int, "stock_max": int, "extra_only": bool, "red_health": NUM, "lost_with_next": bool, "sdm": bool,
-      "stock_gauge": int, "sdm_stocks": int}
+      "stock_gauge": int, "sdm_stocks": int,
+      "stock_plus": str, "pow_fulls": list, "dm_by_flag": bool}
 DERIVED = {"names": (dict, list), "pick": list, "distinct": list, "all": list, "between": list, "eq": list, "first": list,
            "join": list, "sum": list, "team": list, "at": (dict, str), "value": (int, str)}
 WORDS = {dict: ("une table {...}", "a table {...}"), list: ("une liste [...]", "a list [...]"), str: ("un texte", "a text"),

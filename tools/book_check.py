@@ -290,6 +290,35 @@ def check_stocks():
     m.update(vals, {}, 5.2, "k", g, both)
     r = m.sides["p1"].result
     assert r is not None and r[2] == "SDM !", f"kof2000: SDM ! with three stocks at once ({r})"
+    # 2001: a team of four fields one to four fighters; one stock, and one more for each striker, on a gauge that is
+    # shorter with each; the game's flag alone tells a desperation move, a stock going to a striker's call too
+    # / 2001 : une équipe de quatre aligne un à quatre combattants ; un stock, et un de plus par striker
+    from dmd.hd_fight import FightFX
+    from dmd.hd_moves import full_pow_of, stock_plus
+    g = game("kof2001")
+    four = {"_p1_seq0": 21, "_p1_seq1": 18, "_p1_seq2": 36, "_p1_seq3": 8}
+    assert FightFX.team_size(four, "p1") == 4, "kof2001: a team that fields its four fighters"
+    assert FightFX.team_size(dict(four, _p1_seq2=255, _p1_seq3=255), "p1") == 2, "kof2001: two fighters, two strikers"
+    assert FightFX.team_size({"_p1_seq0": 21, "_p1_seq1": 18, "_p1_seq2": 36}, "p1") == 3, "three fighters elsewhere"
+    assert stock_plus(g, {"_ratio": 3}, "") == 3 and stock_plus(g, {"_ratio_p2": 1}, "_p2") == 1, "kof2001: its strikers"
+    assert [full_pow_of(g, {"_ratio": k}, "") for k in range(4)] == [80, 60, 48, 40], "kof2001: its gauge by its strikers"
+    m = Moves(Quiet())
+    vals = {"p1_char": "ROBERT", "p2_char": "RAMON", "_pow": 0, "_pow_p2": 0, "_stock": 2, "_stock_p2": 1, "_dm": 2,
+            "_dm_p2": 2, "health": 60, "health_p2": 60, "_p1_act": 0, "_p2_act": 0, "_ratio": 1, "_ratio_p2": 0}
+    m.update(vals, {}, 1.0, "k", g, both)
+    vals.update(_stock_p2=0)                                      # a stock gone with no flag: a striker called
+    m.update(vals, {}, 1.2, "k", g, both)
+    assert m.sides["p2"].result is None, f"kof2001: a stock gone without the game's flag tells nothing ({m.sides['p2'].result})"
+    vals.update(_stock=1, _dm=3, _p1_act=176)
+    m.update(vals, {}, 2.0, "k", g, both)
+    r = m.sides["p1"].result
+    assert r is not None and r[2] == "DM !" and r[1] == 0, f"kof2001: DM ! with a stock, on the row the game names ({r})"
+    vals.update(_dm=2, _p1_act=0, _stock=2)
+    m.update(vals, {}, 6.0, "k", g, both)
+    vals.update(_stock=0, _dm=3, _p1_act=168)                     # two stocks at once / deux stocks d'un coup
+    m.update(vals, {}, 6.2, "k", g, both)
+    r = m.sides["p1"].result
+    assert r is not None and r[2] == "SDM !" and r[1] == 1, f"kof2001: SDM ! with two stocks at once ({r})"
 
 
 def check_pad():

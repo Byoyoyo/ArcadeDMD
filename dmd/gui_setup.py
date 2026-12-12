@@ -561,7 +561,7 @@ class Setup:
         stem = os.path.splitext(last)[0]
         out = os.path.join(self.root, "runtime", "envoi-" + os.path.basename(stem) + ".zip")
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-            for ext in (".log", ".ram"):
+            for ext in (".log", ".ram", "-zone.ram"):
                 if os.path.isfile(stem + ext):
                     z.write(stem + ext, "captures/" + os.path.basename(stem + ext))
             journal = os.path.join(self.root, "runtime", "arcadedmd.log")

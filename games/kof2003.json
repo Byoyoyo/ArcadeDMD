@@ -17,7 +17,12 @@
   "ram_base": "0x100000",
   "ram_size": "0x10000",
   "swap16": true,
-  "note": "FinalBurn Neo core: Neo Geo 68000 RAM seen from 0x100000, bytes swapped within 16-bit words"
+  "note": "FinalBurn Neo core: Neo Geo 68000 RAM seen from 0x100000, bytes swapped within 16-bit words",
+  "probe": {
+   "base": "0x2FE000",
+   "size": "0x2000",
+   "note": "the game keeps its life bars and its stocks outside the 68000 RAM, in the memory of its cartridge (MAME cheat database: gauge 0x2FE800, stocks 0x2FE804, the life of each fighter 0x2FE91D, 0x2FEA1D, 0x2FEB1D). While a game is recorded with its whole memory, each way of asking RetroArch for this zone is tried and its answer written in the log; the first that answers is recorded beside the .ram, in a file ending in -zone.ram"
+  }
  },
  "scene_from": "neogeo_combat",
  "memory": {

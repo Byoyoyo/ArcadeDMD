@@ -57,6 +57,32 @@ def full_pow(game):
     return v if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 else FULL_POW
 
 
+def stock_plus(game, vals, suf):
+    """What a team adds to the stocks its gauge holds, read in the game ("stock_plus" in hd names the value: the strikers
+    of the team in The King of Fighters 2001, one stock for a team of four fighters and one more for each striker), else
+    None. / Ce qu'une équipe ajoute aux stocks que tient sa jauge, lu dans le jeu : les strikers de l'équipe dans 2001,
+    un stock pour une équipe de quatre combattants et un de plus par striker. Sinon None."""
+    hd = (game or {}).get("hd") if isinstance(game, dict) else None
+    key = hd.get("stock_plus") if isinstance(hd, dict) else None
+    if not isinstance(key, str):
+        return None
+    v = _n(vals.get(key + suf))
+    return int(v) if v is not None and 0 <= v <= 4 else None
+
+
+def full_pow_of(game, vals, suf):
+    """The gauge full for this team: "pow_fulls" in hd lists it for each value of "stock_plus" (2001: 80 with no striker,
+    60 with one, 40 with three), else the game's. / La jauge pleine pour cette équipe."""
+    hd = (game or {}).get("hd") if isinstance(game, dict) else None
+    fulls = hd.get("pow_fulls") if isinstance(hd, dict) else None
+    plus = stock_plus(game, vals, suf)
+    if isinstance(fulls, list) and plus is not None and plus < len(fulls):
+        v = fulls[plus]
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0:
+            return v
+    return full_pow(game)
+
+
 def maxv_full(game):
     """The MAX timer when MAX starts: 0x40 in '98, 0x2F in 2002 ("maxv_full" in hd, 1.33 test 50). / Le chrono du MAX."""
     hd = (game or {}).get("hd") if isinstance(game, dict) else None
@@ -163,6 +189,14 @@ def _n(v):
     return v if isinstance(v, (int, float)) else None
 
 
+def dm_by_flag(game):
+    """True when the game's flag alone tells a desperation move ("dm_by_flag" in hd), a stock going elsewhere too: to a
+    striker's call in The King of Fighters 2001. / Vrai quand seul le drapeau du jeu dit un coup désespéré, un stock
+    partant aussi ailleurs : dans l'appel d'un striker (2001)."""
+    hd = (game or {}).get("hd") if isinstance(game, dict) else None
+    return isinstance(hd, dict) and hd.get("dm_by_flag") is True
+
+
 def _stock(vals, suf):
     """The stocks, 0 to 5, else None (not this address after all). / Les stocks, de 0 à 5, sinon None."""
     v = _n(vals.get("_stock" + suf))
@@ -218,7 +252,8 @@ class Moves:
         self.per = None              # the gauge holds the stocks, this much each ('99, 2000) / la jauge contient les stocks
         self.per_top = 3             # the most stocks it holds / le plus de stocks qu'elle contient
         self.per_red = False         # there, a stronger move with a stock and the red life ('99) / un SDM, vie rouge
-        self.per_many = None         # or with this many stocks at once (2000) / ou avec autant de stocks d'un coup
+        self.per_many = None         # or with this many stocks at once (2000, 2001) / ou avec autant de stocks d'un coup
+        self.flag_only = False       # the game's flag alone tells a desperation move / seul le drapeau du jeu le dit
 
     def gauge(self, vals, suf):
         """(the gauge, the stocks) as the panel shows them. In a game whose gauge holds its stocks, the stocks are its
@@ -324,7 +359,8 @@ class Moves:
         self.per = None if self.only else stock_gauge(game)
         self.per_top = stock_max(game) or 3
         self.per_red = bool(self.per) and isinstance(hd_, dict) and hd_.get("sdm") is True
-        many = hd_.get("sdm_stocks") if self.per and isinstance(hd_, dict) else None
+        self.flag_only = bool(self.per) or dm_by_flag(game)
+        many = hd_.get("sdm_stocks") if self.flag_only and isinstance(hd_, dict) else None
         self.per_many = many if isinstance(many, int) and not isinstance(many, bool) and many > 1 else None
         for side in ("p1", "p2"):
             sd = self.sides[side]
@@ -371,13 +407,14 @@ class Moves:
         if stock is not None and stock != sd.stock and sd.stock is not None:
             self.log(f"Combat, {tag} stock {int(sd.stock)} -> {int(stock)} (jauge 0x{int(pow_ or 0):02X})",
                      f"Fight, {tag} stock {int(sd.stock)} -> {int(stock)} (gauge 0x{int(pow_ or 0):02X})")
-            if stock < sd.stock and not self.per:
+            if stock < sd.stock and not self.flag_only:
                 self._spent(side, sd, now, vals, game, took=True)
             elif stock < sd.stock:
-                # a gauge that holds its stocks ('99, 2000): the game's flag tells its desperation moves, a stock going
-                # also to a guard cancel or, three at once, to a mode; how many went is kept for the flag, and a move
-                # just told that took that many is the stronger one after all (2000) / le drapeau du jeu dit ses coups
-                # désespérés, un stock partant aussi dans une garde annulée ou, trois d'un coup, dans un mode
+                # a gauge that holds its stocks ('99, 2000), or stocks that a striker's call takes too (2001): the game's
+                # flag tells its desperation moves, a stock going also to a guard cancel or, three at once, to a mode;
+                # how many went is kept for the flag, and a move just told that took that many is the stronger one after
+                # all / le drapeau du jeu dit ses coups désespérés, un stock partant aussi dans une garde annulée, dans
+                # l'appel d'un striker ou, trois d'un coup, dans un mode
                 sd.took = (now, int(sd.stock - stock))
                 r = sd.result
                 if (self.per_many and sd.took[1] >= self.per_many and r is not None and r[2] == "DM !"
@@ -553,7 +590,7 @@ class Moves:
         elif now - sd.abc_t < CONFIRM and (att is None or att[0] < sd.abc_t + 0.1):
             if self.only or _n(vals.get("_pmode" + ("" if side == "p1" else "_p2"))) == 1:
                 return                                            # Extra: A+B+C charges the gauge / charge la jauge
-            if self.per:
+            if self.flag_only:
                 # '99 and 2000: A+B+C with three stocks is a mode of theirs, not seen in a recording yet: nothing told
                 # / A+B+C avec trois stocks est un mode de ces jeux, pas encore vu dans un enregistrement : rien de dit
                 self.log(f"Combat, {tag} A+B+C puis le drapeau du jeu, rien de dit", f"Fight, {tag} A+B+C then the game's flag, nothing told")
@@ -601,10 +638,10 @@ class Moves:
         elif extra:
             h = _n(vals.get("health" if side == "p1" else "health_p2"))
             sdm = h is not None and h <= RED_HEALTH               # Extra: MAX and the health in the red / MAX et vie rouge
-        elif self.per:
-            # a gauge that holds its stocks: the stronger one with a stock and the life flashing red ('99, "sdm" in hd),
-            # or when it takes several stocks at once (2000, "sdm_stocks") / le plus fort avec un stock et la vie rouge
-            # ('99), ou quand il prend plusieurs stocks d'un coup (2000)
+        elif self.flag_only:
+            # told by the game's flag alone: the stronger one with a stock and the life flashing red ('99, "sdm" in hd),
+            # or when it takes several stocks at once (2000 and 2001, "sdm_stocks") / le plus fort avec un stock et la
+            # vie rouge ('99), ou quand il prend plusieurs stocks d'un coup (2000 et 2001)
             h = _n(vals.get("health" if side == "p1" else "health_p2"))
             n = sd.took[1] if now - sd.took[0] <= 1.0 else 0
             sdm = bool((self.per_red and h is not None and 0 < h <= self.red) or (self.per_many and n >= self.per_many))
@@ -856,7 +893,7 @@ def draw_panel(hd, screen, moves, side, vals, game, name, x0, x1, y0, now, lost,
     extra = only or _n(vals.get("_pmode" + suf)) == 1
     pow_, stock = moves.gauge(vals, suf)
     avail = bool(rows) and (moves.available(side, vals, health) or moves.showing(side, now))
-    pfull = full_pow(game)
+    pfull = full_pow_of(game, vals, suf)
     maxed = sd.max_on is not None or (extra and (pow_ or 0) >= pfull)
     tall = bool(getattr(hd, "tall", False)) and bool(rows)        # without the stage (1.41): the gauge on its line, the
     n = len(rows) if avail or tall else 0                         # moves under it all the time, pale until one can come out
@@ -871,9 +908,14 @@ def draw_panel(hd, screen, moves, side, vals, game, name, x0, x1, y0, now, lost,
     edge = GOLD if maxed else (230, 60, 40) if red else (120, 90, 40)
     screen.blit(_plate(moves, hd, int(x1 - x0), int(h), edge, S(18)), (int(x0), int(y0)))
     fixed = stock_max(game)
+    plus = stock_plus(game, vals, suf)
+    if fixed and plus is not None:                                # 2001: one stock, and one more for each striker
+        fixed += plus
     slots = stock_slots(stock, lost, extra, fixed)
-    # '97: no MAX at three stocks; '99 and 2000 write it there, on their gauge / '99 et 2000 l'écrivent, sur leur jauge
-    word, bcol, ink = badge(stock, None if fixed and not moves.per else slots, extra, maxed, red, only)
+    # '97: no MAX at three stocks; '99, 2000 and 2001 write it at their last one, on their gauge / '99, 2000 et 2001
+    # l'écrivent à leur dernier stock, sur leur jauge
+    says_max = bool(moves.per) or plus is not None
+    word, bcol, ink = badge(stock, None if fixed and not says_max else slots, extra, maxed, red, only)
     chip = 0
     if word:
         t = hd.text(word, "black", S(20), ink, glow=0)
@@ -887,6 +929,8 @@ def draw_panel(hd, screen, moves, side, vals, game, name, x0, x1, y0, now, lost,
     if book:
         gy = y0 + S(2)
     fill = max(0.0, min(1.0, (pow_ or 0) / pfull))
+    if plus is not None and fixed and (stock or 0) >= fixed:      # 2001: every stock there, the bar full under its MAX
+        fill = 1.0
     mv = _n(vals.get("_maxv" + suf))
     if maxed and not extra and mv is not None:                    # MAX: its timer in the bar, as the game shows it
         fill = max(0.0, min(1.0, mv / maxv_full(game)))           # le MAX : son chrono dans la barre, comme le jeu

@@ -215,10 +215,11 @@ class RetroArchClient:
         system, _, content = rest.partition(",")
         return {"state": state, "system": system.strip(), "content": content.strip(), "crc": crc}
 
-    def read(self, addr, n):
-        """n octets à l'adresse RetroAchievements addr, ou None."""
-        prefix = "READ_CORE_RAM %x" % addr
-        r = self.cmd("READ_CORE_RAM %x %d" % (addr, n), prefix)
+    def read(self, addr, n, verb="READ_CORE_RAM"):
+        """n octets à l'adresse RetroAchievements addr, ou None. verb: READ_CORE_MEMORY reads at an address of the
+        system instead, where the core gives RetroArch a map of its memory (the trial of a zone, 1.41)."""
+        prefix = "%s %x" % (verb, addr)
+        r = self.cmd("%s %x %d" % (verb, addr, n), prefix)
         self.last_reply = r
         if r is None:
             return None
@@ -279,7 +280,7 @@ class RetroArchClient:
             self.last_reply = None
         return out
 
-    def read_many(self, reqs, window=24):
+    def read_many(self, reqs, window=24, verb="READ_CORE_RAM"):
         """{address: bytes or None} for [(address, n)...]. The requests go out a window at a time: RetroArch answers
         all those waiting at each image, where one at a time takes an image each (2 MB of a CV1000 took a minute). A
         reply is known by its address. What did not come back is asked again one by one.
@@ -302,9 +303,9 @@ class RetroArchClient:
             for i in range(0, len(reqs), window):
                 want, asked = {}, set()
                 for a, n in reqs[i:i + window]:
-                    want["READ_CORE_RAM %x " % a] = (a, n)
-                    asked.add("READ_CORE_RAM %x %d" % (a, n))
-                    self._say(s, ("READ_CORE_RAM %x %d\n" % (a, n)).encode("ascii"))
+                    want["%s %x " % (verb, a)] = (a, n)
+                    asked.add("%s %x %d" % (verb, a, n))
+                    self._say(s, ("%s %x %d\n" % (verb, a, n)).encode("ascii"))
                 end = time.monotonic() + max(self.timeout, 0.5)
                 while want and time.monotonic() < end:
                     try:
@@ -327,7 +328,7 @@ class RetroArchClient:
             self.close()
         for a, n in reqs:
             if out.get(a) is None:
-                out[a] = self.read(a, n)
+                out[a] = self.read(a, n, verb)
         return out
 
 
@@ -872,6 +873,8 @@ class RetroArchSource:
         self.session["robot"] = robot
         if self.dump_all or robot or (isinstance(game, dict) and game.get("ram_dump")):
             self._dump_open(st["content"], key, layout)
+            if not robot:
+                self._zone_open(st["content"], key, game)
         if robot:                                                     # the robot waits for this before it plays
             self.log(tr(f"Robot : {key or st['content']} est enregistré avec toute sa mémoire",
                         f"Robot: {key or st['content']} is recorded with its whole memory"))
@@ -1053,7 +1056,98 @@ class RetroArchSource:
         elif playing and now - s["shot_at"] >= self.shot_every:
             self.shot("période", now)
 
+    # ------------------------------------------------------------------ a zone outside the memory read, on trial
+    def _zone_open(self, rom, key, game):
+        """"probe" in the "retroarch" block of a game file ({"base": "0x2FE000", "size": "0x2000"}): a zone of the game's
+        memory outside the one read, recorded beside the whole memory when RetroArch can read it. The King of Fighters
+        2003 keeps its life bars and its stocks there. Each way of asking is tried and its answer written in the log; the
+        first that answers is recorded in runtime/captures/<rom>-<date>-zone.ram, the records of the .ram, the bytes as
+        RetroArch gives them. / Une zone de la mémoire du jeu hors de celle qui est lue, enregistrée à côté de toute la
+        mémoire quand RetroArch sait la lire. Chaque façon de la demander est essayée, sa réponse écrite dans le journal."""
+        ra = game.get("retroarch") if isinstance(game, dict) else None
+        spec = ra.get("probe") if isinstance(ra, dict) else None
+        base = parse_addr(spec.get("base")) if isinstance(spec, dict) else None
+        size = parse_addr(spec.get("size")) if isinstance(spec, dict) else None
+        if not base or not size or not self.session.get("dump"):
+            return
+        self.session["zone"] = {"base": int(base), "size": max(CHUNK, min(int(size), 0x4000)), "rom": rom, "key": key,
+                                "tries": 0, "next": time.monotonic() + 5.0, "way": None, "f": None, "path": None,
+                                "prev": None, "n": 0, "at": 0.0}
+
+    def _zone_tick(self, s, now):
+        z = s.get("zone")
+        if not z:
+            return
+        if z["way"] is None:
+            if z["tries"] >= 2 or now < z["next"]:
+                return
+            z["tries"] += 1
+            z["next"] = now + 25.0
+            lay = s["layout"]
+            for verb, addr in (("READ_CORE_MEMORY", z["base"]), ("READ_CORE_RAM", z["base"] - lay.base),
+                               ("READ_CORE_RAM", lay.size)):
+                data = self.client.read(addr, 16, verb)
+                said = " ".join("%02x" % b for b in data) if data is not None else (self.client.last_reply or "")[:90]
+                self.log(tr(f"mémoire, essai de la zone 0x{z['base']:X} : {verb} {addr:x} -> {said or 'pas de réponse'}",
+                            f"memory, trial of the zone 0x{z['base']:X}: {verb} {addr:x} -> {said or 'no answer'}"))
+                if data is not None and z["way"] is None:
+                    z["way"] = (verb, addr)
+            if z["way"] is None:
+                if z["tries"] >= 2:
+                    self.log(tr(f"mémoire : RetroArch ne lit pas la zone 0x{z['base']:X} de {z['rom']}",
+                                f"memory: RetroArch does not read the zone 0x{z['base']:X} of {z['rom']}"))
+                    s["zone"] = None
+                return
+            d = s.get("dump") or {}
+            path = (d.get("path") or "")[:-len(".ram")] + "-zone.ram"
+            try:
+                f = open(path, "wb")
+            except OSError as e:
+                self.log(tr(f"mémoire : impossible d'écrire {path} ({e})", f"memory: cannot write {path} ({e})"))
+                s["zone"] = None
+                return
+            head = {"version": "1.41.0", "game": z["key"], "rom": z["rom"], "date": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    "base": z["base"], "size": z["size"], "every": self.dump_every, "delta": True, "stamp": "read",
+                    "verb": z["way"][0], "at": z["way"][1], "raw": True}
+            f.write((json.dumps(head) + "\n").encode("utf-8"))
+            z["f"], z["path"], z["t0"] = f, path, d.get("t0", time.monotonic())
+            self.log(tr(f"mémoire : la zone 0x{z['base']:X} de {z['rom']} est lue par {z['way'][0]} et enregistrée dans {path}",
+                        f"memory: the zone 0x{z['base']:X} of {z['rom']} is read by {z['way'][0]} and written to {path}"))
+        if now - z["at"] < self.dump_every:
+            return
+        z["at"] = now
+        verb, addr = z["way"]
+        reqs = [(addr + off, min(CHUNK, z["size"] - off)) for off in range(0, z["size"], CHUNK)]
+        got = self.client.read_many(reqs, verb=verb)
+        if any(got.get(a) is None for a, _ in reqs):
+            return
+        stamp = time.monotonic()
+        raw = b"".join(got[a] for a, _ in reqs)
+        prev = z["prev"]
+        if prev is None or len(prev) != len(raw):
+            diff = raw
+        else:
+            diff = (int.from_bytes(raw, "big") ^ int.from_bytes(prev, "big")).to_bytes(len(raw), "big")
+        z["prev"] = raw
+        try:
+            packed = zlib.compress(diff, 6)
+            z["f"].write(struct.pack("<dI", max(0.0, stamp - z["t0"]), len(packed)) + packed)
+            z["n"] += 1
+            if z["n"] % 10 == 0:
+                z["f"].flush()
+        except OSError:
+            s["zone"] = None
+
     def _dump_close(self):
+        z = (self.session or {}).get("zone") if self.session else None
+        if z and z.get("f"):
+            self.session["zone"] = None
+            try:
+                z["f"].close()
+            except OSError:
+                pass
+            self.log(tr(f"mémoire : {z['n']} instantané(s) de la zone écrit(s) dans {z['path']}",
+                        f"memory: {z['n']} snapshot(s) of the zone written to {z['path']}"))
         d = (self.session or {}).get("dump") if self.session else None
         if not d:
             return
@@ -1097,6 +1191,7 @@ class RetroArchSource:
                     s["last"].update(changed)
                     self._emit({"t": "v", "v": changed, "at": time.monotonic()})
                 self._dump_tick(s, now)
+                self._zone_tick(s, now)
                 self._shot_tick(s, vals, changed, now)
         if now - s["last_hb"] >= 2.0:
             s["last_hb"] = now

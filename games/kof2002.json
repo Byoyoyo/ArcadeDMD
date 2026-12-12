@@ -287,6 +287,26 @@
     "addr": "0x1083E2",
     "type": "u8",
     "note": "P2 state flags, bit 0 set while a desperation move runs, as in '97 (a game on the cabinet of 9 November 2026 13:37 (memory recording and 115 screenshots): P1 0x12 to 0x13 and 0x02 to 0x03 with each of his four desperation moves, the stock going at the same time); P2's at P1's address + 0x200 as every other value of this game"
+   },
+   "_p1_dir": {
+    "addr": "0x108131",
+    "type": "u8",
+    "note": "the side player 1's fighter faces, at the place of '94 to 2001: 1 facing right and 0 facing left for player 1, as a round starts, the other way round for player 2, the two changing together as the fighters cross (a game on the cabinet of 12 December 2026 (memory recording and 112 screenshots): Robert's Ryuko Ranbu came out facing left from the motion done the other way round, Takuma's and Joe's Tiger Kakato facing right). A motion of the stick is read the way the fighter faces, and the arrows of the book are drawn that way"
+   },
+   "_p2_dir": {
+    "addr": "0x108331",
+    "type": "u8",
+    "note": "the side player 2's fighter faces, the same byte of its block"
+   },
+   "_p1_act": {
+    "addr": "0x108172",
+    "type": "u16",
+    "note": "P1, what the fighter is doing, at the place of '94, '99 and 2001: Robert's and Takuma's Ryuko Ranbu from 0xB0, Joe's Tiger Kakato from 0xC2 (a game on the cabinet of 12 December 2026 (memory recording and 112 screenshots)). The move told is the one the game names (\"act\" in \"moves\"); written in the captures to learn the other fighters' numbers"
+   },
+   "_p2_act": {
+    "addr": "0x108372",
+    "type": "u16",
+    "note": "P2, what the fighter is doing, the same number of its block"
    }
   }
  },
@@ -573,7 +593,10 @@
    {
     "name": "TIGER KAKATO",
     "cmd": "2363214",
-    "btn": "P"
+    "btn": "P",
+    "act": [
+     194
+    ]
    },
    {
     "name": "OUGON TIGER KICK",
@@ -715,7 +738,10 @@
    {
     "name": "RYUKO RANBU",
     "cmd": "2363214",
-    "btn": "P"
+    "btn": "P",
+    "act": [
+     176
+    ]
    },
    {
     "name": "HAOH SHOKOKEN",
@@ -732,7 +758,10 @@
    {
     "name": "RYUKO RANBU",
     "cmd": "2363214",
-    "btn": "P"
+    "btn": "P",
+    "act": [
+     176
+    ]
    },
    {
     "name": "SHIN KISHIN",

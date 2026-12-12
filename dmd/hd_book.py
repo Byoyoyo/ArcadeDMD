@@ -309,7 +309,10 @@ def draw_book(hd, header, screen, moves, side, vals, game, name, x0, x1, y0, y1,
     lines = _states(moves, side, rows, avail, now, moves.holds(game, name))
     mirrored = moves.mirror(side)
     cards = _deck(fighter_rows(game, name)[0], mirrored)
-    top, bottom = y0 + S(24), y1 - S(6)
+    # as much room under the last card as between the badge and the first: the cards of the desperation moves ran down
+    # to the frame of the panel / autant de place sous la dernière carte qu'entre la pastille et la première : les
+    # cartes des coups désespérés descendaient jusqu'au cadre du panneau
+    top, bottom = y0 + S(21), y1 - S(11)
     if free is None:
         span = x1 - x0 - S(24)
         wide = forward_width(hd, cards, span, bottom - top)
