@@ -615,6 +615,74 @@ check("Kabuki Klash: through the pointers",
       picked("kabukikl", p1_mode=1, p2_mode=0), (True, [(0x105094, 0x56), (0x105098, 0x56)]))
 check("a life counted as damage taken is left alone", picked("doubledr", p1_mode=1, p2_mode=0)[0], False)
 
+
+# The King of Fighters 2003 draws its bars from an object it places anew at each match, anywhere in a table of slots
+# (1.41: two games on the cabinet, the object at 0x105100 then at 0x107680): it is found by its name and by the bytes
+# it starts with, two smaller objects carrying the name too; its values are read where it is, and no longer once it is
+# gone / l'objet des barres de 2003, replacé à chaque match : trouvé par son nom et par son début, lu là où il est
+def object_reads():
+    import types
+    from dmd import retroarch as ra
+    from dmd.memvalues import game_values, value_span
+    with open(os.path.join(ROOT, "games", "kof2003.json"), encoding="utf-8") as f:
+        game = json.load(f)
+    lay = ra.layout_for(game, "kof2003")
+
+    class Memory:
+        last_reply = ""
+
+        def __init__(self):
+            self.cpu = bytearray(lay.size)
+
+        def put(self, addr, data):
+            self.cpu[addr - lay.base:addr - lay.base + len(data)] = data
+
+        def read(self, off, n, verb="READ_CORE_RAM"):
+            return bytes(swap16(bytes(self.cpu)))[off:off + n]
+
+        def read_many(self, reqs, window=24, verb="READ_CORE_RAM"):
+            return {off: self.read(off, n) for off, n in reqs}
+
+    def gauge(mem, slot, routine, stocks):
+        mem.put(slot, bytes.fromhex(routine))
+        mem.put(slot + 0x10, b"GAUGE   ")
+        mem.put(slot + 0x2C, bytes(stocks))
+        mem.put(slot + 0x141, b"\x70")
+        mem.put(slot + 0x161, b"\x38")
+
+    values = game_values(game, "kof2003")
+    defs = {n: d for n, d in values.items() if isinstance(d, dict) and value_span(d) and lay.contains(*value_span(d))}
+    s = {"obj": ra.object_spec(game), "obj_values": values, "obj_at": None, "obj_try": 0.0, "obj_names": set(),
+         "layout": lay, "defs": defs, "clusters": ra.make_clusters(defs)}
+    me = types.SimpleNamespace(client=Memory(), log=lambda text: None)
+    out = []
+
+    def read(now):
+        ra.RetroArchSource._object_tick(me, s, now)
+        vals = ra.read_values(me.client, lay, s["defs"], s["clusters"], batch=True)
+        ra.RetroArchSource._object_check(me, s, vals)
+        out.append((s["obj_at"], vals.get("_stock"), vals.get("_stock_p2"), round(vals["_p1_hp0"]) if "_p1_hp0" in vals
+                    else None, round(vals["_p2_hp0"]) if "_p2_hp0" in vals else None, "__object" in vals))
+
+    gauge(me.client, 0x100900, "0001F958", (9, 9))          # a smaller object with the same name / un petit, même nom
+    read(1.0)
+    gauge(me.client, 0x107680, "0001F07A", (3, 2))          # the match starts / le match commence
+    read(1.5)                                               # looked for once a second / cherché une fois par seconde
+    read(2.5)
+    me.client.put(0x107680 + 0x2C, bytes((1, 0)))
+    read(2.6)
+    me.client.put(0x107680, bytes(0x180))                   # the match is over / le match est fini
+    read(3.0)
+    gauge(me.client, 0x105100, "0001F07A", (3, 3))          # the next one, elsewhere / le suivant, ailleurs
+    read(5.0)
+    return out
+
+
+check("The King of Fighters 2003: the object of its bars, found where the game places it and read there",
+      object_reads(),
+      [(None, None, None, None, None, False), (None, None, None, None, None, False), (0x107680, 3, 2, 100, 50, False),
+       (0x107680, 1, 0, 100, 50, False), (None, None, None, None, None, False), (0x105100, 3, 3, 100, 50, False)])
+
 TOP.cleanup()
 if FAILS:
     print("\n".join(FAILS))

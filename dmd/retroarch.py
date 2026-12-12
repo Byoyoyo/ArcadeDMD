@@ -32,7 +32,8 @@ import zlib
 
 from . import wincore
 from .i18n import tr
-from .memvalues import decode, game_values, parse_addr, target, value_size, value_span
+from .memvalues import (OBJECT_MARK, decode, find_object, game_values, mark_ok, object_spec, parse_addr, placed,
+                        target, value_size, value_span)
 
 DEFAULT_PORT = 55355
 CHUNK = 512
@@ -685,6 +686,8 @@ def read_values(client, layout, defs, clusters=None, batch=False):
 # between two reads of the stick: RetroArch answers at its next image, the read itself keeps the pace of the game
 # entre deux lectures du stick : RetroArch répond à l'image suivante, la lecture suit d'elle-même le rythme du jeu
 FAST_POLL = 0.001
+OBJECT_EVERY = 1.0            # seconds between two searches of an object the game has not placed yet ("object" in
+                              # "memory") / entre deux recherches d'un objet que le jeu n'a pas encore placé
 DUMP_EVERY = 0.25             # seconds between two snapshots of the whole memory ("ram_dump") / entre deux instantanés
 ROBOT_DUMP_EVERY = 0.5        # while the robot plays: hundreds of games, twice lighter (1.39) / pendant que le robot joue
 SHOT_EVERY = 2.0              # seconds between two screenshots asked of RetroArch while a game is played / entre deux
@@ -869,6 +872,10 @@ class RetroArchSource:
                         "core": core, "mt": getattr(self.library, "mtimes", {}).get(key) if key else None,
                         "dump": None, "dump_at": 0.0, "dump_prev": None,
                         "shot_at": -9.0, "shots": 0, "shot_seen": None, "shot_check": 0.0}
+        # values kept in an object the game places anew at each match (The King of Fighters 2003): looked for in the
+        # whole memory, read once it is found / des valeurs rangées dans un objet que le jeu replace à chaque match
+        self.session.update({"obj": object_spec(game), "obj_values": values, "obj_at": None, "obj_try": 0.0,
+                             "obj_names": set()})
         robot = robot_running(getattr(self.library, "root", "."))
         self.session["robot"] = robot
         if self.dump_all or robot or (isinstance(game, dict) and game.get("ram_dump")):
@@ -1158,6 +1165,45 @@ class RetroArchSource:
             pass
         self.log(tr(f"mémoire : {d['n']} instantané(s) écrit(s) dans {d['path']}", f"memory: {d['n']} snapshot(s) written to {d['path']}"))
 
+    def _object_tick(self, s, now):
+        """The object of the game is looked for, once a second while it is not there: its table of slots read once, the
+        requests sent together, its mark sought in each slot. Found, its values join the others. / L'objet du jeu est
+        cherché, une fois par seconde tant qu'il n'est pas là : sa table de cases lue une fois, les demandes envoyées
+        ensemble. Trouvé, ses valeurs rejoignent les autres."""
+        spec = s.get("obj")
+        if spec is None or s["obj_at"] is not None or now < s["obj_try"]:
+            return
+        s["obj_try"] = now + OBJECT_EVERY
+        lay = s["layout"]
+        lo, hi = max(spec["from"], lay.base), min(spec["to"], lay.base + lay.size)
+        got = lay.read_cpu_many(self.client, [(lo, hi - 1)], sure=True) if hi > lo else None
+        where = find_object(spec, got[0][1], got[0][0]) if got else None
+        if where is None:
+            return
+        extra = {n: d for n, d in placed(s["obj_values"], spec, where).items()
+                 if value_span(d) is not None and s["layout"].contains(*value_span(d))}
+        s["obj_at"], s["obj_names"] = where, set(extra)
+        s["defs"] = dict(s["defs"], **extra)
+        s["clusters"] = make_clusters(s["defs"])
+        self.log(tr(f"RetroArch : l'objet du jeu est en 0x{where:X}, {len(extra) - 1} valeurs y sont lues.",
+                    f"RetroArch: the object of the game is at 0x{where:X}, {len(extra) - 1} values are read there."))
+
+    def _object_check(self, s, vals):
+        """Its mark read again with its values: no longer there, the object is gone (the match is over) and what was
+        read at its place is not kept. / Sa marque relue avec ses valeurs : absente, l'objet est parti."""
+        spec = s.get("obj")
+        if spec is None or s["obj_at"] is None:
+            return
+        if mark_ok(spec, vals.pop(OBJECT_MARK, None)):
+            return
+        for n in s["obj_names"]:
+            vals.pop(n, None)
+        s["defs"] = {n: d for n, d in s["defs"].items() if n not in s["obj_names"]}
+        s["clusters"] = make_clusters(s["defs"])
+        self.log(tr(f"RetroArch : l'objet du jeu n'est plus en 0x{s['obj_at']:X}.",
+                    f"RetroArch: the object of the game is no longer at 0x{s['obj_at']:X}."))
+        s["obj_at"], s["obj_names"] = None, set()
+
     def _poll_values(self):
         s = self.session
         now = time.monotonic()
@@ -1166,7 +1212,10 @@ class RetroArchSource:
             # read / avec le stick à lire, tout à la même image, puis le stick à chaque image jusqu'à la lecture suivante
             # everything at the same image (1.33 test 25: Metal Slug 4 read 13 places one image each, 0.32 s a round; the
             # fighting games have read this way since 1.32) / tout à la même image
+            self._object_tick(s, now)
             vals = read_values(self.client, s["layout"], s["defs"], s["clusters"], batch=True)
+            if vals is not None:
+                self._object_check(s, vals)
             if vals is None:
                 s["fails"] += 1
                 self.check_now = True

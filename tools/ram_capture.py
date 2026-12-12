@@ -24,24 +24,34 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import ram_diff  # noqa: E402
 from dmd.capture import read_capture  # noqa: E402
-from dmd.memvalues import decode, game_values  # noqa: E402
+from dmd.memvalues import OBJECT_MARK, decode, find_object, game_values, mark_ok, object_spec, placed  # noqa: E402
 
 
 CLOCKS = ("time", "frames", "timer")          # values that change at every reading, whatever happens / à chaque lecture
 
 
-def from_memory(head, snaps, defs, names, shift=0.0, readings=()):
+def from_memory(head, snaps, defs, names, shift=0.0, readings=(), spec=None, values=None):
     """[(t, name, value)] each time one of these values changes in the memory recorded. readings: [(t, True when a
     value other than a clock changed)] the times the capture read the memory itself. A change is then written at the
     capture's own reading within the quarter of a second its snapshot covers, the last one where something happened if
     there is one, else the last one: what the game changes together is read together, as on the cabinet.
     / Chaque changement, écrit à la lecture de la capture que couvre son instantané : ce que le jeu change ensemble est
     lu ensemble, comme sur la borne."""
-    base, rows, last, before = head["base"], [], {}, None
+    base, rows, last, before, where = head["base"], [], {}, None, None
+    fixed = set(defs)
     for t, data in snaps:
         def getb(a, data=data):
             off = a - base
             return data[off] if 0 <= off < len(data) else None
+        if spec is not None:
+            # the object the game places anew at each match: found by its mark, its values read where it is
+            # l'objet que le jeu replace à chaque match : trouvé par sa marque, ses valeurs lues là où il est
+            if where is not None and not mark_ok(spec, decode(placed({}, spec, where)[OBJECT_MARK], getb, True)):
+                where = None
+            if where is None:
+                where = find_object(spec, data, base)
+            defs = dict(defs, **({n: d for n, d in placed(values or {}, spec, where).items() if n != OBJECT_MARK}
+                                 if where is not None else {n: {} for n in defs if n not in fixed}))
         at = max(0.0, t + shift)
         if before is not None:
             inside = [r for r in readings if before < r[0] <= at]
@@ -50,7 +60,7 @@ def from_memory(head, snaps, defs, names, shift=0.0, readings=()):
         before = max(0.0, t + shift)
         for name in names:
             try:
-                v = decode(defs[name], getb, True)
+                v = decode(defs[name], getb, True) if defs.get(name) else None
             except (TypeError, ValueError, IndexError):
                 v = None
             if v is not None and last.get(name, "") != v:
@@ -81,21 +91,24 @@ def main(argv):
     key = head.get("game") or ""
     with open(os.path.join(ROOT, "games", f"{key}.json"), encoding="utf-8") as f:
         game = json.load(f)
-    defs = {n: d for n, d in game_values(game, head.get("rom") or key).items() if isinstance(d, dict) and d.get("addr")}
+    values = game_values(game, head.get("rom") or key)
+    defs = {n: d for n, d in values.items() if isinstance(d, dict) and d.get("addr")}
+    spec = object_spec(game)
+    inside = sorted(n for n, d in values.items() if isinstance(d, dict) and d.get("object")) if spec else []
     if a.capture:
         chead, rows = read_capture(a.capture)
         have = set(chead.get("values") or []) | {n for _, n, _ in rows}
-        names = sorted(n for n in defs if n not in have)
+        names = sorted(n for n in list(defs) + inside if n not in have)
         # both clocks start with the game: the memory's seconds are brought to the capture's / les deux horloges
         shift = (head.get("epoch") or 0) - (chead.get("epoch") or head.get("epoch") or 0)
-        added = from_memory(head, snaps, defs, names, shift, readings_of(rows, defs))
+        added = from_memory(head, snaps, defs, names, shift, readings_of(rows, defs), spec, values)
         end = [r for r in rows if r[1] == "_end"]
         rows = sorted([r for r in rows if r[1] != "_end"] + added, key=lambda r: r[0]) + end
         chead = dict(chead, values=sorted(have | set(names)), from_memory=names)
         out = a.out or os.path.splitext(a.capture)[0] + "-full.log"
     else:
-        names = sorted(defs)
-        rows = from_memory(head, snaps, defs, names)
+        names = sorted(list(defs) + inside)
+        rows = from_memory(head, snaps, defs, names, spec=spec, values=values)
         chead = {"version": head.get("version"), "game": key, "system": head.get("rom") or key, "parent": None,
                  "title": game.get("title"), "date": head.get("date"), "values": names, "epoch": head.get("epoch"),
                  "from_memory": names}

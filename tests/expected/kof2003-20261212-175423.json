@@ -1,6 +1,4 @@
 [
-[19.62, "  journal : Combat, P1 stock lu 0x00"],
-[19.62, "  journal : Combat, P2 stock lu 0x00"],
 [21.35, "  journal : Combat, P1 touches lues (0x20)"],
 [28.44, "  journal : Combat, chrono 0 -> 9 (état ?)"],
 [34.99, "  journal : Combat, P2 touches lues (0x01)"],
@@ -9,8 +7,8 @@
 [44.36, "  p1 ROBERT"],
 [49.23, "ROUND 1"],
 [49.23, "  journal : Combat, chrono 8 -> 60 (état ?)"],
-[49.34, "  journal : Combat, P1 stock 0 -> 3 (jauge 0x00)"],
-[49.34, "  journal : Combat, P2 stock 0 -> 3 (jauge 0x00)"],
+[49.34, "  journal : Combat, P1 stock lu 0x03"],
+[49.34, "  journal : Combat, P2 stock lu 0x03"],
 [50.58, "FIGHT ! (tout de suite)"],
 [50.79, "  p1 KIM"],
 [57.94, "  p1 ROBERT"],
