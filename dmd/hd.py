@@ -181,11 +181,6 @@ class HDRenderer:
         self.book_k, self.book_w, self.book_lay = {}, {}, {}
         self.fight_pad = os.environ.get("ARCADEDMD_FIGHT_PAD") == "1"   # trial: the stick and buttons in the middle (hd_pad)
         self.fight_compact = os.environ.get("ARCADEDMD_FIGHT_COMPACT") != "0"   # test: _fight_compact, on with the book
-        # trial: no logo over the timer, which takes its room, and the game's name behind the whole screen instead
-        # ("none" no name at all, "line", "poster", "outline", "books", "number", "caption", "logo")
-        # / essai : plus de logo au-dessus du chrono, qui prend sa place, et le nom du jeu en fond d'écran à la place
-        self.fight_mark = os.environ.get("ARCADEDMD_FIGHT_MARK", "")
-        self.fight_mark_level = int(os.environ.get("ARCADEDMD_FIGHT_MARK_LEVEL", "0") or 0)
         self.inputs_strip = False
         self.fx_sheet = self.wins_buf = None
         self.compact_kept = {}
@@ -1014,71 +1009,6 @@ class HDRenderer:
     COMPACT_NAMES = 0.84           # the names under the bars, that much smaller / les noms sous les barres, réduits d'autant
     COMPACT_DM = 51                # the name of a DM on its bar: that much lower than the bars' move up, its top kept in
 
-    def _fight_mark(self, mode):
-        """Trial: the name of the game as big as the screen, very dark, to lay behind the fight screen. "line": on one
-        line across the screen; "poster": on two lines that fill it; "outline": the same, the letters as outlines;
-        "books": one line behind the books of moves; "number": the number of its title as tall as the screen, the rest
-        small over it; "logo": the logo of the frontend itself, as wide as the screen. Kept until the game changes.
-        / Essai : le nom du jeu grand comme l'écran, très sombre, à poser derrière l'écran de combat."""
-        title = (self.logo_key[2] if self.logo_key else "") or ""
-        key = ("mark", mode, title, self.fight_mark_level)
-        hit = self.compact_kept.get(key)
-        if hit is not None:
-            return hit[0]
-        S, W, H = self.S, self.W, self.H
-        level = self.fight_mark_level or (40 if mode == "outline" else 27)
-        ink = (level, level + 1, level + 8)                       # a little blue, as the panels / un peu bleu
-        img = Image.new("RGB", (W, H), (0, 0, 0))
-        d = ImageDraw.Draw(img)
-        text = title.upper()
-        words = text.split()
-
-        def fit(t, room_w, room_h):
-            size = S(600)
-            while size > S(20):
-                f = self.font("logo", size)
-                l, tp, r, b = f.getbbox(t)
-                if r - l <= room_w and b - tp <= room_h:
-                    return f, (l, tp, r, b)
-                size = int(size * 0.96)
-            f = self.font("logo", S(20))
-            return f, f.getbbox(t)
-
-        def put(t, cx, cy, room_w, room_h, outline=False, shade=ink):
-            f, (l, tp, r, b) = fit(t, room_w, room_h)
-            xy = (cx - (l + r) // 2, cy - (tp + b) // 2)
-            if outline:
-                d.text(xy, t, font=f, fill=(0, 0, 0), stroke_width=max(2, S(3)), stroke_fill=shade)
-            else:
-                d.text(xy, t, font=f, fill=shade)
-            return b - tp
-
-        if mode == "logo" and self.logo is not None:
-            lg = self.logo
-            k = min((W - S(120)) / lg.width, (H - S(40)) / lg.height)
-            lg = lg.resize((max(1, int(lg.width * k)), max(1, int(lg.height * k))), Image.LANCZOS)
-            dark = Image.new("RGB", lg.size, (0, 0, 0))
-            dark.paste(lg.convert("RGB"), (0, 0), lg.getchannel("A"))
-            dark = dark.point(lambda v: v * (self.fight_mark_level or 34) // 255)
-            img.paste(dark, ((W - lg.width) // 2, (H - lg.height) // 2))
-        elif mode == "line" or not words:
-            put(text or "ARCADE", W // 2, H // 2, W - S(70), H - S(60))
-        elif mode == "books":
-            put(text, W // 2, (S(self.COMPACT_FRAME) + H - S(self.COMPACT_FOOT)) // 2, W - S(70), S(150))
-        elif mode == "number" and len(words) > 1 and any(c.isdigit() for c in words[-1]):
-            put(words[-1], W // 2, H // 2 + S(6), W - S(70), H - S(50))   # the rest of the name is under the timer
-        else:                                                     # two lines as even as the words allow
-            best = min(range(1, len(words)), key=lambda i: abs(len(" ".join(words[:i])) - len(" ".join(words[i:])))) \
-                if len(words) > 1 else 0
-            lines = [" ".join(words[:best]), " ".join(words[best:])] if best else [text]
-            room_h = (H - S(30)) // len(lines) - S(14)
-            for n, t in enumerate(lines):
-                cy = H // 2 + int((n - (len(lines) - 1) / 2) * (room_h + S(22)))
-                put(t, W // 2, cy, W - S(70), room_h, outline=(mode == "outline"))
-        surf = self._surf(img)
-        self.compact_kept[key] = (surf,)
-        return surf
-
     def _fight_compact(self, screen, body, now):
         """Trial (ARCADEDMD_FIGHT_COMPACT=1), where a player has his book of moves. The top of the fight screen is laid
         out again from the picture drawn, closer together: the scores smaller and between the top and the bars, the bars
@@ -1126,9 +1056,7 @@ class HDRenderer:
         side_w = cx - S(160)                                      # the sides, the bars reach this far / les côtés
         # the scores (and PRESS START), smaller, between the top and the bars / les scores, entre le haut et les barres
         logo_w = S(300)
-        mark = self.fight_mark
-        if not mark:
-            piece(cx - logo_w, S(80), 2 * logo_w, S(58), 0.8, cx, S(4), "center")
+        piece(cx - logo_w, S(80), 2 * logo_w, S(58), 0.8, cx, S(4), "center")
         # the bars as they are, full width / les barres telles quelles, toute la largeur
         piece(0, S(150), side_w, S(86), 1.0, 0, S(52), "left")
         piece(W - side_w, S(150), side_w, S(86), 1.0, W, S(52), "right")
@@ -1161,20 +1089,9 @@ class HDRenderer:
                 self.draw_team_line(screen, team, W - S(6) - int(start * k), cx + S(self.COMPACT_TEAM_END), ty, side,
                                     S(self.COMPACT_TEAM))
         # the timer and the logo, a little smaller, in the middle / le chrono et le logo, un peu plus petits, au milieu
-        if mark:                                                  # trial: no logo, the timer at its full size from the top
-            screen.blit(body.subsurface((cx - S(104), S(136), S(208), S(166))), (cx - S(104), S(6)))
-            if mark in ("caption", "number"):                     # the game's name small under it / le nom dessous
-                name = (self.logo_key[2] if self.logo_key else "").upper()
-                words = name.split()
-                if mark == "number" and len(words) > 1 and any(c.isdigit() for c in words[-1]):
-                    name = " ".join(words[:-1])                   # its number is behind the screen / son numéro est en fond
-                size = self.fit_size(name, "black", S(15), S(250), S(9))
-                tx = self.text(name, "black", size, (120, 132, 170), glow=0)
-                screen.blit(tx["surf"], (cx - tx["w"] // 2 - tx["pad"], S(178) - tx["pad"]))
-        else:
-            top_mid = body.subsurface((cx - S(160), S(138), S(320), S(176)))
-            piece_w = int(S(320) * 0.8)
-            screen.blit(sm(top_mid, (piece_w, int(S(176) * 0.8)), "timer"), (cx - piece_w // 2, S(52)))
+        top_mid = body.subsurface((cx - S(160), S(138), S(320), S(176)))
+        piece_w = int(S(320) * 0.8)
+        screen.blit(sm(top_mid, (piece_w, int(S(176) * 0.8)), "timer"), (cx - piece_w // 2, S(52)))
         # the credits, narrower, their top on the top of the books / plus étroits, leur haut sur celui des carnets
         kk = 0.72
 
@@ -1213,12 +1130,6 @@ class HDRenderer:
             screen.set_clip((xa - S(10), y - S(26), xb - xa + S(20), S(52)))   # the slide stays in its line
             draw_inputs(self, screen, self.fight.moves, sd, names_b, xa, xb, y, now, r=S(16))
             screen.set_clip(clip)
-        if mark not in ("", "none", "caption"):
-            # the game's name behind everything: laid over the picture where the picture is darker than it, so that
-            # nothing drawn loses a pixel to it / le nom du jeu derrière tout : posé là où l'image est plus sombre que lui
-            wm = self._fight_mark(mark)
-            if wm is not None:
-                screen.blit(wm, (0, 0), special_flags=pg.BLEND_RGB_MAX)
         # The effects, the banners and the name of a DM in front of the books, drawn straight onto the picture as on
         # the screen of 1.41: on a layer with a transparency of its own, every veil came out opaque and the bars
         # vanished under ROUND 1 and FIGHT ! (1.41 test 8). They are drawn where 1.41 draws them, the picture laid
