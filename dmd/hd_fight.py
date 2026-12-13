@@ -250,6 +250,7 @@ class FightFX:
         self.team_hp = {}                          # there, the life of the whole team / la vie de toute l'équipe
         self.swap_t = {}                           # and when its fighter in the ring last changed / dernier relais
         self.ko_seen = {"p1": None, "p2": None}    # there, the fighters of each team whose K.O. was told / K.O. dits
+        self.ring_out = {"p1": False, "p2": False}  # and whether the one in the ring is beaten / celui du ring est battu
         self.next_wait = {"p1": None, "p2": None}  # the next fighter counted before the K.O.: its band waits / le suivant attend
         self.hold = {"p1": None, "p2": None}       # (name, beaten) shown until the band of the next one / montrés jusque-là
         self.humans = {"p1": True, "p2": False}    # who plays, the other side is the computer / qui joue
@@ -600,6 +601,8 @@ class FightFX:
             self.lost_raw[side] = lr
             if self.tag_team and lr is not None and (self.ko_seen[side] is None or lr < self.ko_seen[side]):
                 self.ko_seen[side] = lr                               # as first read, or a new match / un nouveau match
+            ring = _n(vals.get(f"_{side}_ring")) if self.tag_team else None
+            self.ring_out[side] = ring is not None and _n(vals.get(f"_{side}_out{int(ring)}")) == 1
             self.team_n[side] = self.team_size(vals, side)
         h1, h2 = _n(vals.get("health")), _n(vals.get("health_p2"))
         self.health = {"p1": h1, "p2": h2}
@@ -1021,6 +1024,12 @@ class FightFX:
             self.combo_txt[attacker] = fx.text(f"{c[0]} HITS", ax + aw * 0.5, S(132), GOLD, 58 + min(20, c[0] * 3), life=1.1, rise=15)
         if new <= 0 and (not self._by_state(victim) or self._newly_out(victim)):
             self._ko(victim, now)
+
+    def down(self, side, h):
+        """The fighter of this side is down: its bar reads empty and, where the game tells which fighters are beaten, it
+        says so of the one in the ring. / Le combattant de ce côté est à terre : sa barre est vide et, là où le jeu dit
+        quels combattants sont battus, il le dit de celui du ring."""
+        return h is not None and h <= 0 and (not self._by_state(side) or self.ring_out[side])
 
     def _by_state(self, side):
         """A match fought in one go whose game tells which fighters are beaten: a K.O. is told by it, a bar read empty

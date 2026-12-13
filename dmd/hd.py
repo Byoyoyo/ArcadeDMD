@@ -1248,6 +1248,8 @@ class HDRenderer:
         if h1 is not None and h2 is not None:
             self.draw_rounds(screen, vals, S(40) + bw, int(cx + S(160)), now, eng)
         ko = h1 is not None and h2 is not None and (h1 <= 0 or h2 <= 0)
+        if ko and self.fight is not None:   # (a bar read empty is not always a fighter down, The King of Fighters 2003)
+            ko = self.fight.down("p1", h1) or self.fight.down("p2", h2)
         t = _num(vals.get("time"))
         if h1 is not None and h2 is not None and h1 <= 0 and h2 <= 0 and not (self.fight is not None and now - self.fight.ko_t < 3.0):
             ko = False                    # both bars empty without a K.O.: the select screen / l'écran de sélection
