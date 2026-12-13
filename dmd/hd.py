@@ -46,8 +46,9 @@ from .hd_spf import SCENES as _SCENES_SPF
 from .hd_games6 import SCENES_PB1 as _SCENES_PB1
 from .hd_mercs import SCENES as _SCENES_MERCS
 from .hd_squad import SCENES as _SCENES_SQUAD
-from .hd_moves import draw_panel, draw_wins
+from .hd_moves import draw_inputs, draw_panel, draw_wins
 from .hd_book import draw_book
+from .hd_pad import draw_pad
 from .hd_specials import draw_specials, fighter_rows, hyper_rows, power_label, timer_name
 from .hd_mslug import MetalSlugScene, family
 from .i18n import tr
@@ -91,6 +92,12 @@ MSLUG_WEAPONS = {0: ("PISTOLET", "HANDGUN"), 1: ("FUSIL À POMPE", "SHOTGUN"), 2
                  3: ("LANCE-ROQUETTES", "ROCKET LAUNCHER"), 4: ("MITRAILLETTE", "MACHINE GUN")}
 
 
+
+def _where(e):
+    """Where an error came from, the last four places. / L'endroit d'une erreur, les quatre derniers appels."""
+    import traceback
+    return " < ".join(f"{os.path.basename(f.filename)}:{f.lineno}" for f in traceback.extract_tb(e.__traceback__)[::-1][:4])
+
 def _num(v):
     if isinstance(v, bool):
         return None
@@ -100,7 +107,7 @@ def _num(v):
 
 
 class ZoomedHD:
-    """The marquee seen bigger by what draws through it: its S() gives z times the pixels (trial without the stage, the
+    """The marquee seen bigger by what draws through it: its S() gives z times the pixels (without the stage, the
     panel of the moves). tall: the gauge on its own line over the moves. / Le fronton vu en plus gros par ce qui dessine
     à travers lui. tall : la jauge sur sa ligne au-dessus des coups."""
 
@@ -172,8 +179,22 @@ class HDRenderer:
         book = os.environ.get("ARCADEDMD_FIGHT_BOOK")
         self.fight_book = book == "1" if book in ("0", "1") else (cfg or {}).get("fight_book") is not False
         self.book_k, self.book_w, self.book_lay = {}, {}, {}
+        self.fight_pad = os.environ.get("ARCADEDMD_FIGHT_PAD") == "1"   # the stick and buttons in the middle of the old screen
+        # with the book, the fight screen is laid out tighter (_fight_compact, 1.42): the books reach the sides of the
+        # screen, the top is smaller with the buttons pressed on a line under the names, and a player alone has his stick
+        # and buttons in the middle. "fight_compact": false in the settings of the marquee gives the screen of 1.41
+        # back. ARCADEDMD_FIGHT_COMPACT=1 or 0 decides for the tools. / avec le carnet, l'écran de combat est plus
+        # serré : les carnets vont jusqu'aux bords, le haut est plus petit, un joueur seul a sa manette au milieu.
+        compact = os.environ.get("ARCADEDMD_FIGHT_COMPACT")
+        self.fight_compact = compact == "1" if compact in ("0", "1") else (cfg or {}).get("fight_compact") is not False
+        self.inputs_strip = False
+        self.fx_sheet = self.wins_buf = None
+        self.compact_kept = {}
         self.plain_buf = None
         self.plain_jobs = []
+        self.compact_sides, self.compact_game, self.compact_names, self.compact_wins = [], {}, {}, False
+        self.compact_on = self.compact_both = False
+        self.compact_teams, self.team_size = {}, {}
         self.intro_serial = 0         # game logo when a game starts (the engine counts the starts)
         self.intro_t0 = None
         self.intro_len = 2.6
@@ -931,16 +952,235 @@ class HDRenderer:
             self.plain_buf = pg.Surface(screen.get_size()).convert()
         body = self.plain_buf
         self.plain_jobs = []
+        self.compact_sides, self.compact_on = [], False
         target = self.fight.begin(body, now)
-        kind = self.draw_fight(target, eng, vals, logo, now, part="body")
+        try:
+            kind = self.draw_fight(target, eng, vals, logo, now, part="body")
+        except Exception as e:
+            if not self.fight_compact or os.environ.get("ARCADEDMD_STRICT") == "1":
+                raise
+            self.fight_compact = False                        # the screen of 1.41 tried instead / celui de la 1.41
+            self.log(tr(f"écran de combat serré : {e!r} ({_where(e)}), écran de la 1.41 à la place",
+                        f"tighter fight screen: {e!r} ({_where(e)}), the 1.41 screen instead"))
+            self.plain_jobs, self.compact_sides = [], []
+            target = self.fight.begin(body, now)
+            kind = self.draw_fight(target, eng, vals, logo, now, part="body")
+        if kind is None and self.fight_compact and self.compact_on:  # the tighter screen, the effects over it
+            try:
+                screen.fill((0, 0, 0))
+                self._fight_compact(screen, target, now)
+                return
+            except Exception as e:                            # never the whole screen lost for it: the fight screen
+                if os.environ.get("ARCADEDMD_STRICT") == "1":  # of 1.41 until the program starts again, and the log
+                    raise                                     # says where / jamais tout l'écran perdu pour ça : l'écran
+                self.fight_compact = False                    # de la 1.41 jusqu'au prochain lancement
+                self.log(tr(f"écran de combat serré : {e!r} ({_where(e)}), écran de la 1.41 à la place",
+                            f"tighter fight screen: {e!r} ({_where(e)}), the 1.41 screen instead"))
+                self.plain_buf.fill((0, 0, 0))                # the picture drawn again / l'image redessinée
+                self.plain_jobs = []
+                target = self.fight.begin(body, now)
+                kind = self.draw_fight(target, eng, vals, logo, now, part="body")
         self.fight.end(body, target, now)
         screen.fill((0, 0, 0))
         if kind is not None:                                  # nobody plays, or no list of moves: as it is / tel quel
             screen.blit(body, (0, 0))
             return
         screen.blit(body, (0, -self.S(self.PLAIN_UP)))
+        self._run_jobs(screen)
+
+    def _run_jobs(self, screen):
+        """The panels of moves, each on its own: one that fails is left out and the log says where, the rest of the
+        screen stays. / Les panneaux de coups, chacun à part : celui qui plante est laissé de côté, le journal dit où."""
         for job in self.plain_jobs:
-            job(screen)
+            try:
+                job(screen)
+            except Exception as e:
+                if os.environ.get("ARCADEDMD_STRICT") == "1":
+                    raise
+                said = self.__dict__.setdefault("jobs_said", set())
+                msg = f"{e!r} ({_where(e)})"
+                if msg not in said:
+                    said.add(msg)
+                    self.log(tr(f"écran de combat : un panneau de coups laissé de côté, {msg}",
+                                f"fight screen: a panel of moves left out, {msg}"))
+
+    COMPACT_GAP = 128              # the books reach this close to the middle / les carnets jusque-là du milieu
+    COMPACT_EDGE = 12              # and this close to the sides / et jusque-là des bords
+    COMPACT_FRAME = 266            # the top of their frame / le haut de leur cadre
+    COMPACT_FOOT = 15              # and how far their bottom stays from the bottom of the screen / et leur bas du bas
+    COMPACT_VEIL = 150             # how dark the screen goes under ROUND 1 and FIGHT ! (215 in 1.41) / le voile sous les mots
+    COMPACT_BIG = 1.75             # and how much bigger those words are, in the middle of the whole screen
+    COMPACT_TEAM = 22              # the team beside a name, the same size on both sides / l'équipe, même taille des deux côtés
+    COMPACT_TEAM_END = 132         # and how close to the middle it may come / et jusqu'où elle va vers le milieu
+    COMPACT_NAMES = 0.84           # the names under the bars, that much smaller / les noms sous les barres, réduits d'autant
+    COMPACT_DM = 51                # the name of a DM on its bar: that much lower than the bars' move up, its top kept in
+
+    def _fight_compact(self, screen, body, now):
+        """The tighter fight screen (1.42), where a player has his book of moves. The top of the fight screen is laid
+        out again from the picture drawn, closer together: the scores smaller and between the top and the bars, the bars
+        as wide as before, the names a little smaller under them, the timer and the logo a little smaller in the middle.
+        That leaves under the names a line for the buttons pressed. The credits and the wins, narrower, come down to the
+        top of the books, which are wider.
+        / Essai, là où un joueur a son carnet de coups. Le haut de l'écran de combat est reposé plus serré à partir de
+        l'image dessinée : les scores plus petits entre le haut et les barres, les barres aussi larges qu'avant, les
+        noms un peu plus petits dessous, le chrono et le logo un peu plus petits au milieu. Ça laisse sous les noms une
+        ligne pour les touches appuyées. Les crédits et les victoires, plus étroits, descendent au haut des carnets,
+        plus larges."""
+        pg, S, W = self.pg, self.S, self.W
+        cx = W // 2
+        kept = self.compact_kept
+
+        def sm(src, size, key):
+            """src scaled to size, kept as long as src stays the same: most of the top row only changes now and then.
+            / src à la taille voulue, gardé tant que src ne change pas : le haut de l'écran change peu."""
+            data = pg.image.tobytes(src, "RGB")
+            hit = kept.get(key)
+            if hit is None or hit[0] != size or hit[1] != data:
+                hit = kept[key] = (size, data, pg.transform.smoothscale(src, size))
+            return hit[2]
+
+        def lit_rows(surf, key):
+            """The first and last rows with something lit, found by a mask (a pixel at a time took 15 ms a picture).
+            / La première et la dernière ligne où quelque chose est allumé, par un masque (pixel par pixel : 15 ms)."""
+            data, key = pg.image.tobytes(surf, "RGB"), ("lit", key)
+            hit = kept.get(key)
+            if hit is None or hit[0] != data:
+                m = pg.mask.from_threshold(surf, (0, 0, 0, 255), (48, 48, 48, 255))
+                m.invert()
+                boxes = m.get_bounding_rects()
+                hit = kept[key] = (data, (min(b.y for b in boxes), max(b.bottom for b in boxes) - 1) if boxes else None)
+            return hit[1]
+
+        def piece(x, y, w, h, k, to_x, to_y, anchor):
+            """A part of the picture drawn, scaled by k and put down. / Une partie de l'image, à l'échelle k, posée."""
+            src = body.subsurface((x, y, w, h))
+            pw, ph = max(1, int(w * k)), max(1, int(h * k))
+            px = to_x if anchor == "left" else to_x - pw if anchor == "right" else to_x - pw // 2
+            screen.blit(sm(src, (pw, ph), ("piece", x, y)) if k != 1 else src, (int(px), int(to_y)))
+            return ph
+
+        side_w = cx - S(160)                                      # the sides, the bars reach this far / les côtés
+        # the scores (and PRESS START), smaller, between the top and the bars / les scores, entre le haut et les barres
+        logo_w = S(300)
+        piece(cx - logo_w, S(80), 2 * logo_w, S(58), 0.8, cx, S(4), "center")
+        # the bars as they are, full width / les barres telles quelles, toute la largeur
+        piece(0, S(150), side_w, S(86), 1.0, 0, S(52), "left")
+        piece(W - side_w, S(150), side_w, S(86), 1.0, W, S(52), "right")
+        for x, anchor, to in ((S(20), "left", S(30)), (cx + logo_w, "right", W - S(30))):
+            score = body.subsurface((x, S(76), cx - logo_w - S(20), S(70)))   # each score, between the top and its bar
+            ys = lit_rows(score, ("score", x))                                  # / chaque score, entre le haut et sa barre
+            if ys:
+                score = score.subsurface((0, ys[0], score.get_width(), ys[1] - ys[0] + 1))
+                sw, sh = int(score.get_width() * 0.78), int(score.get_height() * 0.78)
+                px = to if anchor == "left" else to - sw
+                screen.blit(sm(score, (sw, sh), ("score", anchor)), (px, S(78) // 2 - sh // 2))
+        # the names and teams, a little smaller, under the bars; the middle (timer, credits) left out
+        # les noms et les équipes, un peu plus petits, sous les barres ; le milieu laissé de côté
+        names = body.subsurface((0, S(256), W, S(86))).copy()
+        pg.draw.rect(names, (0, 0, 0), (cx - S(110), 0, S(220), S(314) - S(256)))
+        pg.draw.rect(names, (0, 0, 0), (cx - S(175), S(314) - S(256), S(350), S(86)))
+        k = self.COMPACT_NAMES
+        lw, nh = int(cx * k), int(names.get_height() * k)
+        screen.blit(sm(names.subsurface((0, 0, cx, names.get_height())), (lw, nh), "name1"), (S(6), S(140)))
+        screen.blit(sm(names.subsurface((cx, 0, W - cx, names.get_height())), (int((W - cx) * k), nh), "name2"),
+                    (W - S(6) - int((W - cx) * k), S(140)))
+        # the team beside each name, drawn here at the same size on both sides, as far as the timer
+        # / l'équipe à côté de chaque nom, dessinée ici à la même taille des deux côtés, jusqu'au chrono
+        ty = S(140) + int((S(318) - S(256)) * k)
+        for side, (team, start) in self.compact_teams.items():
+            if side == "p1":
+                self.draw_team_line(screen, team, S(6) + int(start * k), cx - S(self.COMPACT_TEAM_END), ty, side,
+                                    S(self.COMPACT_TEAM))
+            else:
+                self.draw_team_line(screen, team, W - S(6) - int(start * k), cx + S(self.COMPACT_TEAM_END), ty, side,
+                                    S(self.COMPACT_TEAM))
+        # the timer and the logo, a little smaller, in the middle / le chrono et le logo, un peu plus petits, au milieu
+        top_mid = body.subsurface((cx - S(160), S(138), S(320), S(176)))
+        piece_w = int(S(320) * 0.8)
+        screen.blit(sm(top_mid, (piece_w, int(S(176) * 0.8)), "timer"), (cx - piece_w // 2, S(52)))
+        # the credits, narrower, their top on the top of the books / plus étroits, leur haut sur celui des carnets
+        kk = 0.72
+
+        cred = body.subsurface((cx - S(170), S(314), S(340), S(70)))
+        c0, c1 = lit_rows(cred, "credits") or (0, cred.get_height() - 1)
+        cred = cred.subsurface((0, c0, cred.get_width(), c1 - c0 + 1))
+        pw, ph = int(cred.get_width() * kk), int(cred.get_height() * kk)
+        screen.blit(sm(cred, (pw, ph), "credits"), (cx - pw // 2, S(self.COMPACT_FRAME)))
+        low = S(self.COMPACT_FRAME) + ph
+        if self.compact_wins:                                     # the wins, half way between the credits and the bottom,
+            bw, bh = S(350), S(124)                               # drawn whole on their own (their frame lost its top
+            if self.wins_buf is None or self.wins_buf.get_size() != (bw, bh):   # line to the credits, 1.41 test 8)
+                self.wins_buf = pg.Surface((bw, bh), 0, screen)   # / les victoires, dessinées entières à part
+            self.wins_buf.fill((0, 0, 0))
+            fw = self.fight
+            draw_wins(self, self.wins_buf, fw.moves, fw.wins["p1"], fw.wins["p2"], bw // 2, bh // 2, now, fw.win_pop)
+            ww, wh = int(bw * kk), int(bh * kk)
+            screen.blit(sm(self.wins_buf, (ww, wh), "wins"), (cx - ww // 2, (low + self.H) // 2 - wh // 2))
+        elif len(self.compact_sides) == 1 and not self.compact_both:   # alone: the stick and the buttons / seul : la manette
+            s1 = self.compact_sides[0]
+            self.plain_jobs.append(lambda scr, s1=s1, y=low: draw_pad(self, scr, self.fight.moves, s1, self.compact_game,
+                                                                     self.compact_names.get(s1), cx - S(126), cx + S(126),
+                                                                     y + S(8), self.H - S(self.COMPACT_FOOT), now))
+        self.inputs_strip = True
+        try:
+            self._run_jobs(screen)
+        finally:
+            self.inputs_strip = False
+        y = S(140) + nh + S(14)                                   # the buttons pressed, under each player's name
+        for side in self.compact_sides:
+            sd = self.fight.moves.sides.get(side)
+            game = self.compact_game
+            names_b = game.get("buttons") if isinstance(game.get("buttons"), dict) else {}
+            xa, xb = (S(18), cx - S(140)) if side == "p1" else (cx + S(140), W - S(18))
+            clip = screen.get_clip()
+            screen.set_clip((xa - S(10), y - S(26), xb - xa + S(20), S(52)))   # the slide stays in its line
+            draw_inputs(self, screen, self.fight.moves, sd, names_b, xa, xb, y, now, r=S(16))
+            screen.set_clip(clip)
+        # The effects, the banners and the name of a DM in front of the books, drawn straight onto the picture as on
+        # the screen of 1.41: on a layer with a transparency of its own, every veil came out opaque and the bars
+        # vanished under ROUND 1 and FIGHT ! (1.41 test 8). They are drawn where 1.41 draws them, the picture laid
+        # lower by what the bars moved up (_over).
+        # / Les effets, les bandeaux et le nom d'un DM devant les carnets, dessinés droit sur l'image comme dans la
+        # 1.41 : sur un calque transparent, chaque voile sortait opaque et les barres disparaissaient sous ROUND 1.
+        f = self.fight
+        up = S(150) - S(52)                                       # the bars moved up by that / les barres remontées d'autant
+        # a big word (ROUND n, FIGHT !): bigger, in the middle of the whole screen, the screen a little darker
+        f.slam_veil = (up, self.H, self.COMPACT_VEIL, up + self.H // 2, self.COMPACT_BIG)
+        try:
+            if any(now < f.dm.end(d) + 0.5 for d in f.dm.on.values()):
+                # the name of a DM: in the middle of the whole screen, then on its way to its bar, its top kept in
+                # / le nom d'un DM : au milieu de tout l'écran, puis en route vers sa barre, le haut gardé à l'écran
+                self._over(screen, up, lambda sheet: f.front(sheet, now, "under"))
+                off = int(S(self.COMPACT_DM) * f.dm.lift(now))
+                f.dm.bar_dy = off - up
+                self._over(screen, off, lambda sheet: f.dm.draw(sheet, now))
+                self._over(screen, up, lambda sheet: f.front(sheet, now, "over"))
+            else:
+                def both(sheet):
+                    f.front(sheet, now, "under")
+                    f.dm.draw(sheet, now)
+                    f.front(sheet, now, "over")
+                self._over(screen, up, both)
+        finally:
+            f.slam_veil, f.dm.bar_dy = None, 0
+        f.fx.draw_flash(screen)                                   # the flash over the whole screen / le flash sur tout
+
+    def _over(self, screen, off, draw):
+        """draw(sheet) with the picture laid off px lower on a taller sheet, then brought back: what 1.41 draws over the
+        fight lands where the tighter screen moved the bars, and what goes over the top of the screen is cut.
+        / draw(feuille), l'image posée off px plus bas sur une feuille plus haute, puis ramenée."""
+        if off <= 0:
+            draw(screen)
+            return
+        pg, W, H = self.pg, self.W, self.H
+        size = (W, H + self.S(160))
+        sheet = self.fx_sheet
+        if sheet is None or sheet.get_size() != size:
+            sheet = self.fx_sheet = pg.Surface(size, 0, screen)
+        sheet.fill((0, 0, 0), (0, 0, W, off))
+        sheet.blit(screen, (0, off))
+        draw(sheet)
+        screen.blit(sheet, (0, 0), (0, off, W, H))
 
     def draw_fight(self, screen, eng, vals, logo, now, part=None):
         """part "body" (_fight_plain, the fights without their stage): the top row small, lower by what the picture is
@@ -1014,6 +1254,8 @@ class HDRenderer:
         if h1 is not None and h2 is not None:
             self.draw_rounds(screen, vals, S(40) + bw, int(cx + S(160)), now, eng)
         ko = h1 is not None and h2 is not None and (h1 <= 0 or h2 <= 0)
+        if ko and self.fight is not None:   # (a bar read empty is not always a fighter down, The King of Fighters 2003)
+            ko = self.fight.down("p1", h1) or self.fight.down("p2", h2)
         t = _num(vals.get("time"))
         if h1 is not None and h2 is not None and h1 <= 0 and h2 <= 0 and not (self.fight is not None and now - self.fight.ko_t < 3.0):
             ko = False                    # both bars empty without a K.O.: the select screen / l'écran de sélection
@@ -1059,6 +1301,24 @@ class HDRenderer:
             # 1.41: without the stage, the book of the fighter's moves in place of that panel / le carnet de ses coups
             book = bool(small and self.fight_book and panel and moves.rows(game, name))
             who[side] = (human, name, team, panel, spec, book)
+        self.compact_sides = [s for s in ("p1", "p2") if who[s][5]] if small else []
+        # the top row tight from the select screen on, so that it does not change size when the books come (1.41 test 7)
+        # / le haut serré dès l'écran de sélection, pour qu'il ne change pas de taille à l'arrivée des carnets
+        self.compact_on = bool(small and self.fight_book)
+        self.compact_game = game
+        self.compact_names = {s: who[s][1] for s in ("p1", "p2")}
+        self.compact_wins, self.compact_both = False, bool(p1_in and p2_in)
+        self.compact_teams = {}
+        if small and self.fight_pad and moves is not None:   # the players' panels in the middle / au milieu
+            players = [s for s in ("p1", "p2") if who[s][0] and who[s][3]]
+            players = players if len(players) == 1 else []       # with two players the wins take the middle
+            y0, y1 = S(304), self.H - S(6)
+            for i, s in enumerate(players):
+                xa = cx - S(172) + (S(172) * i if len(players) == 2 else 0)
+                xb = xa + (S(172) if len(players) == 2 else S(344))
+                job = (lambda scr, s=s, a=xa, b=xb, n=who[s][1], two=len(players) == 2:
+                       draw_pad(self, scr, moves, s, game, n, a, b, y0, y1, now, small=two))
+                self.plain_jobs.append(job)
         for side in ("p1", "p2"):
             human, name, team, panel, spec, book = who[side]
             other = who["p2" if side == "p1" else "p1"]
@@ -1068,7 +1328,16 @@ class HDRenderer:
             tsize = S(76)
             tw = self.tag_text(tag, tsize)["w"]
             space = room - tw - S(40)
-            if (panel or beside) and team:        # the name leaves the team its smallest size / le nom laisse la place
+            tight = bool(self.fight_compact and self.compact_on)
+            if (panel or beside) and team and tight:
+                # the tighter screen draws the team itself, the same size on both sides (the CPU's came out smaller
+                # than the player's, 1.41 test 9): the name leaves it that room, counted as in this picture
+                # / l'écran serré dessine l'équipe lui-même, à la même taille des deux côtés : le nom lui laisse sa place
+                k = self.COMPACT_NAMES
+                reach = (cx - S(self.COMPACT_TEAM_END) - S(6)) / k
+                space = min(space, int(reach - S(40) - tw - S(40) - S(30) - self._team_w(team, S(self.COMPACT_TEAM)) / k),
+                            int(cx - S(186)) - S(40) - tw - S(40))   # and stays clear of the middle / et reste hors du milieu
+            elif (panel or beside) and team:      # the name leaves the team its smallest size / le nom laisse la place
                 space = min(space, int(cx - S(176)) - S(40) - tw - S(40) - S(30) - self._team_w(team, S(16)))
             nsize = self.fit_size(str(name), "black", S(76), space, S(30)) if name else tsize
             if side == "p1":
@@ -1082,18 +1351,24 @@ class HDRenderer:
                              S(268 + (76 - nsize / self.s) * 0.8), "right")
             if panel:
                 nw = self.name_text(str(name), nsize, side)["w"] if name else 0
-                if team:
+                if team and tight:
+                    self.compact_teams[side] = (team, S(40) + tw + S(40) + nw + S(30))
+                elif team:
                     if side == "p1":
                         self.draw_team_line(screen, team, S(40) + tw + S(40) + nw + S(30), int(cx - S(176)), S(318), side)
                     else:
                         self.draw_team_line(screen, team, W - S(40) - tw - S(40) - nw - S(30), int(cx + S(176)), S(318), side)
-                x0, x1 = (S(36), int(cx - S(176))) if side == "p1" else (int(cx + S(176)), W - S(36))
+                gap = S(self.COMPACT_GAP if self.fight_compact and book else 176)   # tighter: the books wider
+                edge = S(self.COMPACT_EDGE if self.fight_compact and book else 36)
+                x0, x1 = (edge, int(cx - gap)) if side == "p1" else (int(cx + gap), W - edge)
                 lost = sum(1 for _, st in team if st == "done") if team else _num(vals.get(f"_{side}_lost"))
                 health = _num(vals.get("health" if side == "p1" else "health_p2"))
                 if book:                          # every move of the fighter, the desperation moves on the side nobody plays
-                    fx = (int(cx + S(176)), W - S(36)) if side == "p1" else (S(36), int(cx - S(176)))
-                    free = (fx[0], fx[1], S(296), self.H - S(5)) if not other[0] else None
-                    args = (moves, side, dict(vals), game, name, x0, x1, S(352 - self.PLAIN_UP), self.H - S(5), now, lost, health)
+                    fx = (int(cx + gap), W - edge) if side == "p1" else (edge, int(cx - gap))
+                    foot = self.H - S(self.COMPACT_FOOT if self.fight_compact else 5)
+                    top = S(self.COMPACT_FRAME if self.fight_compact else 352 - self.PLAIN_UP)
+                    free = (fx[0], fx[1], S(self.COMPACT_FRAME if self.fight_compact else 296), foot) if not other[0] else None
+                    args = (moves, side, dict(vals), game, name, x0, x1, top, foot, now, lost, health)
                     head = ZoomedHD(self, 1.0, tall=True)
                     self.plain_jobs.append(lambda scr, a=args, b=head, f=free, c=side_color(side): draw_book(self, b, scr, *a, free=f, color=c))
                 elif small and not spec:          # without the stage: drawn after, bigger, in the room gained
@@ -1105,6 +1380,9 @@ class HDRenderer:
                                   self._level_top(eng, side), self.fight.stick if self.fight.stick.wanted(game) else None)
                 else:
                     draw_panel(self, screen, moves, side, vals, game, name, x0, x1, S(352), now, lost, health)
+            elif beside and team and tight:
+                nw = self.name_text(str(name), nsize, side)["w"] if name else 0
+                self.compact_teams[side] = (team, S(40) + tw + S(40) + nw + S(30))
             elif beside and team:                 # its team small beside its name, as a player's / comme celle d'un joueur
                 nw = self.name_text(str(name), nsize, side)["w"] if name else 0
                 if side == "p1":
@@ -1145,7 +1423,10 @@ class HDRenderer:
         if f is not None and f.vs_on() and _num(vals.get("_p1_lost")) is not None:
             # two humans in a game of teams: the matches each one won, under the credits (1.32, as in Puzzle Bobble)
             # deux humains dans un jeu d'équipes : les matchs gagnés par chacun, sous les crédits
-            draw_wins(self, screen, f.moves, f.wins["p1"], f.wins["p2"], cx, S(424 if small else 414), now, f.win_pop)
+            if self.fight_compact and self.compact_on:        # the tighter screen draws them itself, apart from the
+                self.compact_wins = True                      # credits: the two frames share their edge here
+            else:                                             # / l'écran serré les dessine lui-même, à part des crédits
+                draw_wins(self, screen, f.moves, f.wins["p1"], f.wins["p2"], cx, S(424 if small else 414), now, f.win_pop)
         return "flat" if flat else None
 
     def name_text(self, name, size, side="p1"):
@@ -1309,15 +1590,16 @@ class HDRenderer:
     def _team_w(self, team, size):
         return sum(self.team_text(n, size, st)["w"] for n, st in team) + self.S(16) * (len(team) - 1)
 
-    def draw_team_line(self, screen, team, start, end, y, side):
+    def draw_team_line(self, screen, team, start, end, y, side, size=None):
         """The team on the name's line, small (1.32): the one fighting in amber, the beaten ones struck. start is beside
-        the name, end how far it may go. / L'équipe sur la ligne du nom, en petit : celui qui se bat en ambre, les battus
-        barrés."""
+        the name, end how far it may go, size the biggest it is drawn (24). / L'équipe sur la ligne du nom, en petit :
+        celui qui se bat en ambre, les battus barrés."""
         S = self.S
         room = abs(end - start)
-        size = S(24)
+        size = size or S(24)
         while size > S(16) and self._team_w(team, size) > room:
             size -= 1
+        self.team_size[side] = size                                 # for the checks / pour les contrôles
         items = team if side == "p1" else list(reversed(team))
         x = start
         for n, state in items:
@@ -1381,6 +1663,20 @@ class HDRenderer:
         names = ((eng.derived or {}).get(side + "_char") or {}).get("names")
         if not isinstance(names, dict) or not self.real_team(eng, side):
             return None
+        hdd = self._game(eng).get("hd")
+        if isinstance(hdd, dict) and hdd.get("tag_team") is True:
+            # a match fought in one go (The King of Fighters 2003): the three as the game lists them, each one beaten or
+            # not on its own ("_out"), the one in the ring ("_ring") changing at will / un match joué d'une traite : les
+            # trois comme le jeu les liste, chacun battu ou non, celui qui est dans le ring changeant à volonté
+            ring = _num(vals.get(f"_{side}_ring"))
+            out = []
+            for k in range(3):
+                c = vals.get(f"_{side}_ch{k}")
+                n = names.get(str(c)) if c is not None else None
+                if n is None or ring is None:
+                    return None
+                out.append((n, "done" if _num(vals.get(f"_{side}_out{k}")) == 1 else ("now" if k == int(ring) else "next")))
+            return out
         chars = [vals.get(f"_{side}_ch{i}") for i in range(4)]
         orders = [vals.get(f"_{side}_ord{i}") for i in range(3)]
         lost = _num(vals.get(f"_{side}_lost"))
@@ -1395,7 +1691,20 @@ class HDRenderer:
             seq = [vals.get(f"_{side}_seq{i}") for i in range(3)]
             if any(c is None for c in seq):
                 return None
-            chars, orders = seq, [0, 1, 2]
+            # The King of Fighters 2001 lists up to four, a team fielding one to four fighters and the others as
+            # strikers, their places at 0xFF / 2001 en liste jusqu'à quatre : un à quatre combattants, les autres strikers
+            if f"_{side}_seq3" in vals:
+                seq = [c for c in seq + [vals.get(f"_{side}_seq3")] if c is not None and c != 0xFF]
+                if len(seq) < 2:
+                    return None
+            # the fighter on screen, read apart, must be one of them: The King of Fighters '94 writes 0 to 2 there while
+            # the order is chosen, which would name three fighters of another team for a moment (1.41 test 11) / le
+            # combattant à l'écran, lu à part, doit en être : '94 y écrit 0 à 2 pendant le choix de l'ordre
+            spec = (eng.derived or {}).get(side + "_char")
+            cur = vals.get(spec["value"]) if isinstance(spec, dict) and isinstance(spec.get("value"), str) else None
+            if cur is not None and cur not in seq:
+                return None
+            chars, orders = seq, list(range(len(seq)))
         out = []
         for k, o in enumerate(orders):
             c = chars[int(o)] if 0 <= int(o) < len(chars) else None

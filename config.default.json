@@ -35,6 +35,7 @@
       "style": "led",
       "fight_stage": false,
       "fight_book": true,
+      "fight_compact": true,
       "launchbox": "",
       "coins": true,
       "dim": 30,

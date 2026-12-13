@@ -31,6 +31,7 @@ CHIP_COLS = ((255, 236, 140), (255, 255, 255), (255, 200, 60), (230, 40, 30))
 DOUBLE = 1.4         # DOUBLE DM ! shown that long / DOUBLE DM ! affiché ce temps
 GOLD_TOP, GOLD_BOT, GOLD_GLOW = (255, 252, 222), (255, 140, 10), (255, 100, 0)
 SDM_TOP, SDM_BOT, SDM_GLOW = (255, 238, 150), (232, 36, 20), (255, 30, 0)
+LDR_TOP, LDR_BOT, LDR_GLOW = (236, 246, 255), (40, 120, 255), (20, 90, 255)   # the move of a team's leader / du chef
 
 
 def _ease(k):
@@ -107,6 +108,7 @@ class DMShow:
         self.hd, self.pg, self.s = fight.hd, fight.pg, fight.s
         self.W, self.H = fight.W, fight.H
         self.imgs = {}
+        self.bar_dy = 0              # the health bars drawn that much off their usual place (the tighter fight screen)
         self.sparks_todo = []        # the pictures of the spark still to draw beforehand / les images de l'étincelle à faire
         self.reset()
 
@@ -129,7 +131,8 @@ class DMShow:
         other = "p2" if side == "p1" else "p1"
         od = self.on.get(other)
         double = od is not None and now < self.end(od)
-        self.on[side] = {"t": now, "move": move or "", "fighter": fighter or "", "sdm": bool(sdm), "last": now, "n": 0,
+        sdm = sdm if sdm == "leader" else bool(sdm)                 # "leader": the move of a team's leader, in blue
+        self.on[side] = {"t": now, "move": move or "", "fighter": fighter or "", "sdm": sdm, "last": now, "n": 0,
                          "full": not double, "fly": None, "ko": None, "kind": kind}
         if double:
             self.double_t = now
@@ -139,8 +142,9 @@ class DMShow:
         else:
             self.f.fx.flash((255, 255, 255), 0.8, 0.12)
         self.f.fx.shake(6, 0.3)
-        self.log(f"Combat, {side.upper()} {'SDM' if sdm else 'DM'} à l'écran : {move}" + (" (double)" if double else ""),
-                 f"Fight, {side.upper()} {'SDM' if sdm else 'DM'} on screen: {move}" + (" (double)" if double else ""))
+        word = "LEADER SUPER" if sdm == "leader" else "SDM" if sdm else "DM"
+        self.log(f"Combat, {side.upper()} {word} à l'écran : {move}" + (" (double)" if double else ""),
+                 f"Fight, {side.upper()} {word} on screen: {move}" + (" (double)" if double else ""))
 
     @staticmethod
     def _kind(d):
@@ -225,7 +229,8 @@ class DMShow:
         ImageDraw.Draw(outer).text(org, text, font=f, fill=255, stroke_width=stroke, stroke_fill=255)
         wide = Image.new("L", (w, h), 0)
         ImageDraw.Draw(wide).text(org, text, font=f, fill=255, stroke_width=stroke * 3, stroke_fill=255)
-        top, bot, glow = (SDM_TOP, SDM_BOT, SDM_GLOW) if sdm else (GOLD_TOP, GOLD_BOT, GOLD_GLOW)
+        top, bot, glow = ((LDR_TOP, LDR_BOT, LDR_GLOW) if sdm == "leader" else (SDM_TOP, SDM_BOT, SDM_GLOW) if sdm
+                          else (GOLD_TOP, GOLD_BOT, GOLD_GLOW))
         out = Image.new("RGBA", (w, h), glow + (0,))
         out.putalpha(wide.filter(ImageFilter.GaussianBlur(max(3, size * 0.16))).point(lambda v: int(v * 0.9)))
         dark = Image.new("RGBA", (w, h), (24, 8, 0, 0))
@@ -276,9 +281,12 @@ class DMShow:
         return img
 
     def _dark(self):
+        """The veil over the whole screen, taller than it: the tighter fight screen draws a name on its way to its bar
+        a little lower than the screen. / Le voile sur tout l'écran, plus haut que lui pour l'écran serré."""
         img = self.imgs.get("dark")
-        if img is None or img.get_size() != (self.W, self.H):
-            img = self.pg.Surface((self.W, self.H)).convert()
+        tall = self.H + int(120 * self.s)
+        if img is None or img.get_size() != (self.W, tall):
+            img = self.pg.Surface((self.W, tall)).convert()
             img.fill((0, 0, 0))
             self.imgs["dark"] = img
         return img
@@ -327,6 +335,17 @@ class DMShow:
         self._plate(int(w - S(20)), S(92))
         self.imgs[("t", n)] = True
 
+    def lift(self, now):
+        """Where the names are between the middle of the screen and their health bars: 0 while one holds the whole
+        marquee, up to 1 as it flies to its bar, 1 once there (or with none). The tighter fight screen moves the
+        picture by it. / Où en sont les noms entre le milieu de l'écran et leur barre : 0 au milieu, 1 sur la barre."""
+        k = 1.0
+        for d in self.on.values():
+            if d["full"] and now >= d["t"] and now < self.end(d) + FADE:
+                t_fly = d["fly"] if d["fly"] is not None else d["t"] + FULL
+                k = min(k, _ease((now - t_fly) / (0.2 if d["fly"] is not None else FLY)))
+        return k
+
     def draw(self, screen, now):
         """Over the scene, under the banners (K.O., WIN). / Par-dessus la scène, sous les bandeaux."""
         if (self.todo or self.sparks_todo) and not any(now < self.end(d) + FADE for d in self.on.values()):
@@ -346,7 +365,8 @@ class DMShow:
                 if lv > 0:
                     x, y, w, hh = self.f.geom()[victim]
                     pad = int(40 * self.s)
-                    screen.blit(self.f._danger_img(victim, lv), (x - pad, y - pad), special_flags=self.pg.BLEND_RGB_ADD)
+                    screen.blit(self.f._danger_img(victim, lv), (x - pad, y - pad + self.bar_dy),
+                                special_flags=self.pg.BLEND_RGB_ADD)
         full = [(s, d) for s, d in self.on.items() if d["full"] and now - d["t"] < FULL and d["fly"] is None
                 and now < self.end(d) and d["ko"] is None]
         if full:                                                  # the whole marquee / tout le fronton
@@ -471,7 +491,7 @@ class DMShow:
             tag = "  ·  ".join(x for x in (self._kind(d), f"{d['n']} HITS" if d["n"] >= 2 else "") if x)
             if d["fighter"] and (self.running("p2" if side == "p1" else "p1", now) or not tag):   # two at once: whose
                 tag = "  ·  ".join(x for x in (d["fighter"], tag) if x)                         # is whose / à qui
-            col = (255, 214, 200) if d["sdm"] else (255, 240, 220)
+            col = (214, 232, 255) if d["sdm"] == "leader" else (255, 214, 200) if d["sdm"] else (255, 240, 220)
             if tag:
                 hd.put(screen, hd.text(tag, "black", S(24), col, glow=0.7, outline=(40, 10, 0), stroke=max(2, S(3))), sx, S(72),
                        "center", "middle", alpha=a)

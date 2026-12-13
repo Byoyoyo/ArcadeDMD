@@ -54,6 +54,100 @@ def value_size(d):
     return 1
 
 
+OBJECT_MARK = "__object"      # the value that reads the mark of the object again, with its values / relit sa marque
+
+
+def object_specs(game):
+    """A game that keeps values in objects it places anew at each match, anywhere in a table of slots (The King of
+    Fighters 2003: the object of its bars, named GAUGE, and one for each fighter, named FIGHTER): "objects" in "memory"
+    names each one and gives its mark ("bytes" in hex, "at" that offset in the object, and "head", the bytes it starts
+    with, when other objects carry the same mark) and the slots to look at ("from", "to", "step"). Where several
+    objects carry the mark, "where" tells the one meant: a list of {"off", "mask", "eq"}, the byte at that offset of
+    the object, under that mask, equal to a number or to a value read elsewhere, named; the object is then the only
+    slot that fits, and unknown while none or several do. Its values carry "object", that name, and "off", their offset
+    in it, and no "addr". {name: spec}, empty for the other games.
+    / Un jeu qui range des valeurs dans des objets qu'il replace à chaque match, n'importe où dans une table de cases :
+    "objects" nomme chacun, donne sa marque et les cases à regarder. Quand plusieurs objets portent la marque, "where"
+    dit lequel : des octets de l'objet égaux à un nombre ou à une valeur lue ailleurs ; l'objet est alors la seule
+    case qui convient, inconnu tant qu'aucune ou plusieurs conviennent."""
+    mem = game.get("memory") if isinstance(game, dict) else None
+    objs = mem.get("objects") if isinstance(mem, dict) else None
+    out = {}
+    for name, o in (objs.items() if isinstance(objs, dict) else ()):
+        if not isinstance(o, dict):
+            continue
+        try:
+            sig = bytes.fromhex(str(o.get("bytes") or ""))
+            head = bytes.fromhex(str(o.get("head") or ""))
+        except ValueError:
+            continue
+        at, lo, hi, step = (parse_addr(o.get(k)) for k in ("at", "from", "to", "step"))
+        if len(sig) < 4 or None in (at, lo, hi, step) or step <= 0 or hi <= lo:
+            continue
+        where, good = [], isinstance(o.get("where", []), list)
+        for c in (o.get("where") or []) if good else ():
+            off = parse_addr(c.get("off")) if isinstance(c, dict) else None
+            mask, eq = (c.get("mask", 0xFF), c.get("eq")) if isinstance(c, dict) else (None, None)
+            if (off is None or isinstance(mask, bool) or not isinstance(mask, int) or isinstance(eq, bool)
+                    or not isinstance(eq, (int, str))):
+                good = False
+                break
+            where.append((off, mask, eq))
+        if good:
+            out[name] = {"name": name, "bytes": sig, "at": at, "from": lo, "to": hi, "step": step, "head": head,
+                         "where": where}
+    return out
+
+
+def find_object(spec, mem, base, values=None):
+    """Where the object is, in a copy of the memory that starts at base, or None: the first slot that carries its
+    mark, or with "where" the only one that fits, the values read elsewhere given by name.
+    / Où est l'objet, ou None : la première case qui porte sa marque, ou avec "where" la seule qui convient."""
+    n, head, where = len(spec["bytes"]), spec.get("head") or b"", spec.get("where") or ()
+    hits = []
+    for a in range(spec["from"], spec["to"], spec["step"]):
+        i = a + spec["at"] - base
+        if not (i >= 0 and i + n <= len(mem) and bytes(mem[i:i + n]) == spec["bytes"]
+                and bytes(mem[a - base:a - base + len(head)]) == head):
+            continue
+        if not where:
+            return a
+        for off, mask, eq in where:
+            want = (values or {}).get(eq) if isinstance(eq, str) else eq
+            j = a + off - base
+            if (isinstance(want, bool) or not isinstance(want, (int, float)) or not 0 <= j < len(mem)
+                    or (int(mem[j]) & mask) != want):
+                break
+        else:
+            hits.append(a)
+    return hits[0] if len(hits) == 1 else None
+
+
+def object_mark(spec):
+    """The name of the value that reads the mark of this object again. / Le nom de la valeur qui relit sa marque."""
+    return OBJECT_MARK + ":" + spec["name"]
+
+
+def placed(values, spec, where):
+    """The values of the object as plain values once it is found at "where", and one more that reads the first four
+    bytes of its mark again: the object gone, they are no longer read. / Les valeurs de l'objet une fois trouvé, plus
+    celle qui relit sa marque."""
+    out = {}
+    for name, d in values.items():
+        off = parse_addr(d.get("off")) if isinstance(d, dict) and d.get("object") == spec["name"] else None
+        if off is not None:
+            e = {k: v for k, v in d.items() if k not in ("object", "off")}
+            e["addr"] = "0x%X" % (where + off)
+            out[name] = e
+    out[object_mark(spec)] = {"addr": "0x%X" % (where + spec["at"]), "type": "u32"}
+    return out
+
+
+def mark_ok(spec, v):
+    """The mark read again is still the object's. / La marque relue est toujours celle de l'objet."""
+    return v == int.from_bytes(spec["bytes"][:4], "big")
+
+
 def value_span(d):
     """(premier, dernier) octet à lire d'office pour une valeur : son pointeur pour une valeur "ptr", sinon elle-même."""
     p = parse_addr(d.get("ptr"))

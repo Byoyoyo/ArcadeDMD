@@ -42,7 +42,7 @@ async function api(path, body) {
 }
 /* The files of the page. An ArcadeDMD of another version still runs when a zip was extracted over it (1.41).
    Les fichiers de la page. Un ArcadeDMD d'une autre version tourne encore quand un zip a été extrait par-dessus. */
-const FILES = "1.41.0";
+const FILES = "1.42.0";
 const RESTART = () => t("Quitte-le par son icône près de l'horloge, puis relance-le.", "Quit it from its icon near the clock, then start it again.");
 function staleBanner(version) {
   const old = $("stale");
