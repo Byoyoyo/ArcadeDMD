@@ -1093,6 +1093,7 @@ def draw_panel(hd, screen, moves, side, vals, game, name, x0, x1, y0, now, lost,
     sw = 0 if strikers is None else S(12) + max(1, strikers) * (q + S(5))
     if book:                                                      # on the edge: its own dark ground / son fond sombre
         pg.draw.rect(screen, (6, 8, 18), (gx - S(6), gy - S(15), gbw + S(12) + slots * (q + S(5)) + sw, S(30)), border_radius=S(6))
+        book["edge_end"] = gx - S(6) + gbw + S(12) + slots * (q + S(5)) + sw   # where the top edge is free again
     pg.draw.rect(screen, (24, 26, 40), (gx, gy - gbh / 2, gbw, gbh), border_radius=S(3))
     fw = int(gbw * fill)
     if fw > 0:

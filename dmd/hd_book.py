@@ -15,6 +15,7 @@ gros à deux joueurs, et plus gros encore quand le joueur est seul, où ils pren
 false dans les réglages du marquee rend le panneau des seuls coups désespérés.
 """
 import math
+import os
 
 from .hd_moves import (BTN_COL, CLASS, CREAM, GOLD, GREY, LEADER, LEADER_KEY, MIRROR, MISS, _plate, arrow, button,
                        draw_panel, leader_words)
@@ -27,6 +28,11 @@ LEAD_PALE = (92, 118, 160)        # the leader's move while its stocks are not t
 LEAD_NAME = (206, 228, 255)       # its name once it can come out / son nom quand il peut sortir
 BESIDE = 252                      # with two players, the width of the desperation moves beside the special moves,
 FORWARD = (350, 326, 302, 276)    # and the widths they may take once one can come out / et celles qu'ils peuvent prendre
+# trial (ARCADEDMD_FIGHT_BIGDM=1): beside another player the desperation moves that can come out get bigger still, over
+# the whole height of the panel and wider, and the special moves smaller meanwhile / essai : à deux joueurs les coups
+# désespérés possibles grossissent encore, sur toute la hauteur du panneau et plus larges, les coups spéciaux plus petits
+BIG = os.environ.get("ARCADEDMD_FIGHT_BIGDM") == "1"
+FORWARD_BIG = (450, 425, 400, 375, 350, 326, 302, 276)
 
 
 def _lerp(a, b, k):
@@ -199,13 +205,61 @@ def forward_width(hd, cards, span, height):
     les coups spéciaux à côté gardent des flèches lisibles. Un combattant aux coups nombreux les garde tels quels, et
     ses coups désespérés ne font que s'allumer."""
     S = hd.S
+    widths = FORWARD_BIG if BIG else FORWARD
     if not cards:
-        return S(FORWARD[0])
-    least = min(S(11), min(p[6] for p in _layout(hd, cards, span - S(BESIDE), height)[3]))
-    for wd in FORWARD:
-        if min(p[6] for p in _layout(hd, cards, span - S(wd), height)[3]) >= least:
+        return S(widths[0])
+    base = _layout(hd, cards, span - S(BESIDE), height)[3]
+    least = min(S(11), min(p[6] for p in base))
+    cut = sum(1 for c, p in zip(cards, base) if p[4] != c[4])
+    for wd in widths:
+        lay = _layout(hd, cards, span - S(wd), height)[3]
+        if wd > FORWARD[0]:                                       # the trial, wider still: the special moves a little
+            # smaller, no smaller than a player reads at a glance, and no name cut that was whole / l'essai, plus large
+            # encore : les coups spéciaux un peu plus petits, pas plus que ce qui se lit d'un coup d'œil, aucun nom coupé
+            if (min(p[6] for p in lay) < min(S(10), least) or min(p[5] for p in lay) < min(S(13), min(p[5] for p in base))
+                    or sum(1 for c, p in zip(cards, lay) if p[4] != c[4]) > cut):
+                continue
+            return S(wd)
+        if min(p[6] for p in lay) >= least:
             return S(wd)
     return S(BESIDE)
+
+
+def _card_size(hd, n, room, tall, k):
+    """The cards of n desperation moves, k of the way forward: (the height of a card, the size of its name, its biggest
+    arrows, where the name sits in the card, where the command does). room: the height they have beside the special
+    moves; tall: the one they may take once forward (the trial).
+    / Les cartes de n coups désespérés, à k du chemin vers l'avant. room : la hauteur à côté des coups spéciaux ;
+    tall : celle qu'elles peuvent prendre une fois devant (l'essai)."""
+    S = hd.S
+    small = min(S(62), room / n)
+    if not BIG:
+        nf, tight = int(_lerp(S(15), S(19), k)), n >= 4           # the leader's moves under the others: smaller, so
+        if tight:                                                 # that a name stays clear of its command / plus petit
+            nf = min(nf, int(small * 0.34))
+        return small, nf, min(int(_lerp(S(11), S(17), k)), int(small * (0.23 if tight else 0.27))), 0.28, 0.72 if tight else 0.70
+    ch = _lerp(small, min(S(84), tall / n), k)                    # forward, the whole height / devant, toute la hauteur
+    if n <= 2:
+        nf, share, yn, yc = int(_lerp(S(15), S(22), k)), 0.27, 0.26, 0.69
+    elif n == 3:                                                  # three in the height: the arrows before the names
+        nf, share, yn, yc = int(_lerp(S(15), S(18), k)), _lerp(0.27, 0.28, k), _lerp(0.28, 0.24, k), 0.70
+    else:
+        nf, share = min(int(_lerp(S(15), S(16), k)), int(ch * 0.29)), _lerp(0.23, 0.28, k)
+        yn, yc = _lerp(0.28, 0.25, k), _lerp(0.72, 0.68, k)
+    return ch, nf, min(int(_lerp(S(11), S(20), k)), int(ch * share)), yn, yc
+
+
+def _cards_need(hd, moves, lines, room, tall):
+    """The width the cards of these desperation moves ask once forward: no wider, the special moves keep the rest.
+    / La largeur que demandent les cartes une fois devant : pas plus, les coups spéciaux gardent le reste."""
+    S = hd.S
+    _, nf, r, _, _ = _card_size(hd, len(lines), room, tall, 1.0)
+    need = S(BESIDE)
+    for nm, steps, _, _, _, groups, _, lead in lines:
+        pill = _pill_w(hd, moves.leader_need, S(13)) + S(12) if lead else 0
+        need = max(need, _width(len(steps) + sum(len(g) for g in groups), len(groups), r, S(4)) + S(22),
+                   min(S(360), _wide(hd, nm, nf) + pill) + S(22))
+    return int(need)
 
 
 def _specials(hd, screen, moves, sd, cards, lay, names, xa, top, bottom, now):
@@ -302,14 +356,14 @@ def _pill(hd, screen, moves, x, y, ready, need, size, word=True):
     return w
 
 
-def _cards(hd, screen, moves, lines, avail, maxed, names, xa, xb, top, bottom, now, k):
-    """The desperation moves beside the special moves, each a card. / Les coups désespérés à côté, chacun une carte."""
+def _cards(hd, screen, moves, lines, avail, maxed, names, xa, xb, top, bottom, now, k, grow=None):
+    """The desperation moves beside the special moves, each a card. grow: (top, bottom) they reach once forward (the
+    trial). / Les coups désespérés à côté, chacun une carte. grow : (haut, bas) qu'ils atteignent une fois devant."""
     S, n = hd.S, len(lines)
-    ch = min(S(62), (bottom - top) / n)
-    nf = int(_lerp(S(15), S(19), k))
-    tight = n >= 4                                                # the leader's moves under the others: smaller, so that
-    if tight:                                                     # a name stays clear of its command / plus petit
-        nf = min(nf, int(ch * 0.34))
+    top1, bottom1 = grow if grow else (top, bottom)
+    ch, nf, rmax, yn, yc = _card_size(hd, n, bottom - top, bottom1 - top1, k)
+    if grow:                                                      # fewer cards than the height: in its middle once forward
+        top = _lerp(top, top1 + max(0, (bottom1 - top1 - n * ch) / 2), k)
     for i, (nm, steps, states, tag, tcol, groups, held, lead) in enumerate(lines):
         x, y = xa + S(8), top + i * ch
         lit = tag is not None or any(st == "ok" for st in states)
@@ -333,21 +387,20 @@ def _cards(hd, screen, moves, lines, avail, maxed, names, xa, xb, top, bottom, n
         if pill and nm != full:                                   # a long name: the pill keeps its squares and drops its
             word, pill = False, _pill_w(hd, moves.leader_need, S(13), word=False) + S(12)   # word / garde ses carrés seuls
             nm, size = _name(hd, full, nf, int(xb - xa) - S(18) - pill, S(12))
-        w = hd.put(screen, hd.text(nm, "xbold", size, col, glow=0.3 if can else 0), x, y + ch * 0.28, "left", "middle")
+        w = hd.put(screen, hd.text(nm, "xbold", size, col, glow=0.3 if can else 0), x, y + ch * yn, "left", "middle")
         if tag:
-            hd.put(screen, hd.text(tag, "black", S(18), tcol, glow=0.4), x + w + S(10), y + ch * 0.28, "left", "middle")
+            hd.put(screen, hd.text(tag, "black", S(18), tcol, glow=0.4), x + w + S(10), y + ch * yn, "left", "middle")
         elif lead:
-            _pill(hd, screen, moves, x + w + S(10), y + ch * 0.28, can, moves.leader_need, S(13), word=word)
+            _pill(hd, screen, moves, x + w + S(10), y + ch * yn, can, moves.leader_need, S(13), word=word)
         slots = len(steps) + sum(len(g) for g in groups)
-        r, sp = _fit(hd, slots, len(groups), xb - xa - S(18),
-                     min(int(_lerp(S(11), S(17), k)), int(ch * (0.23 if tight else 0.27))), S(7))
-        xe = _command(hd, screen, moves, x, y + ch * (0.72 if tight else 0.70), r, sp, steps, groups, names, states=states,
+        r, sp = _fit(hd, slots, len(groups), xb - xa - S(18), rmax, S(7))
+        xe = _command(hd, screen, moves, x, y + ch * yc, r, sp, steps, groups, names, states=states,
                       held=held, bright=can, plus=bool(steps), seq=bool(lead and lead.get("seq")))
         when = WHEN.get(lead.get("when")) if lead else None
         if when:                                                  # where he must be, as for a special move / où il doit être
             t = hd.text(tr(*when), "black", S(11), GREY, glow=0)
             if xe + S(6) + t["w"] <= xb - S(6):
-                hd.put(screen, t, xe + S(6), y + ch * (0.72 if tight else 0.70), "left", "middle")
+                hd.put(screen, t, xe + S(6), y + ch * yc, "left", "middle")
 
 
 def _plate_dm(hd, screen, moves, lines, avail, maxed, names, who, color, x0, x1, y0, y1, now, k):
@@ -429,8 +482,16 @@ def draw_book(hd, header, screen, moves, side, vals, game, name, x0, x1, y0, y1,
     if free is None:
         span = x1 - x0 - S(24)
         wide = forward_width(hd, cards, span, bottom - top)
+        grow = None
+        if BIG:                                                   # forward they take the height of the panel, up to its
+            allowed = wide                                        # top edge where the gauge leaves it free, and no more
+            for up in (y0 + S(8), top):                           # width than their cards ask / toute la hauteur du
+                grow = (up, y1 - S(6))                            # panneau, jusqu'à son bord là où la jauge le laisse libre
+                wide = max(S(BESIDE), min(allowed, _cards_need(hd, moves, lines, bottom - top, grow[1] - grow[0])))
+                if x1 - S(8) - wide >= book.get("edge_end", x1) + S(8):
+                    break
         wd = _lerp(S(BESIDE), wide, k)
-        _cards(hd, screen, moves, lines, avail, maxed, names, x1 - S(8) - wd, x1 - S(8), top, bottom, now, k)
+        _cards(hd, screen, moves, lines, avail, maxed, names, x1 - S(8) - wd, x1 - S(8), top, bottom, now, k, grow)
         if cards:                                                 # laid out for where the desperation moves are going
             room = span - (wide if k > 0.02 else S(BESIDE))
             _specials(hd, screen, moves, sd, cards, _layout(hd, cards, room, bottom - top), names, x0 + S(8), top, bottom, now)
