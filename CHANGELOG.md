@@ -6,6 +6,30 @@ La version la plus récente en premier. Chaque version est en anglais, puis en f
 To update, extract the new version over the old one. Your `config.json`, the addresses learned and your own pictures are kept.
 Pour mettre à jour, extrais la nouvelle version par-dessus l'ancienne. Ton `config.json`, les adresses apprises et tes propres images sont gardés.
 
+## 1.42.0
+
+### English
+- The King of Fighters '94 to 2003. The panel under a player's name lists every move of his fighter in the ten games, where '97, '98 and 2002 had it. Each game shows its own gauge: the POW gauge, MAXIMUM and the red life in '94, '95 and '96, the stocks and the Extra gauge in '97 and '98, the stocks and the strikers left in '99 and 2000, Counter Mode and Armor Mode in 2000, a stock for each striker in 2001, and in 2003 the stocks of the team with the Leader Super of its leader.
+- A desperation move is announced from what the game itself says where it says it, under the name the game gives it for the moves learned on a cabinet. The arrows turn to the side the fighter faces.
+- The King of Fighters 2003 is read at last, with RetroArch: the life of the three fighters, the stocks, the tags, each K.O. and the end of the match.
+- With that list the fight screen is laid out tighter. The lists reach the sides of the screen, the top is smaller, the buttons pressed scroll on a line under the names, and a player alone has his stick and buttons in the middle. ROUND and FIGHT ! are bigger, over the whole screen. A box in the Screens tab gives the screen of 1.41 back.
+- With two players, the desperation moves that can come out get bigger, and the special moves smaller meanwhile.
+- The King of Fighters 2001: a team of four fighters lost the match at its third K.O. The match now goes on to the last fighter a team fields.
+- The King of Fighters '98 in Extra mode: MAXIMUM was no longer seen once a teammate was beaten.
+- Arrows and buttons have smooth edges.
+- A part of the HD screen that fails is now left out alone, where the whole screen went back to the LED display.
+
+### Français
+- The King of Fighters '94 à 2003. Le panneau sous le nom d'un joueur liste tous les coups de son combattant dans les dix jeux, là où '97, '98 et 2002 l'avaient. Chaque jeu montre sa propre jauge : la jauge POW, MAXIMUM et la vie rouge dans '94, '95 et '96, les stocks et la jauge Extra dans '97 et '98, les stocks et les strikers restants dans '99 et 2000, Counter Mode et Armor Mode dans 2000, un stock par striker dans 2001, et dans 2003 les stocks de l'équipe avec le Leader Super de son chef.
+- Un coup désespéré est annoncé d'après ce que le jeu dit lui-même là où il le dit, sous le nom que le jeu lui donne pour les coups appris sur une borne. Les flèches se tournent du côté où regarde le combattant.
+- The King of Fighters 2003 est enfin lu, avec RetroArch : la vie des trois combattants, les stocks, les relais, chaque K.O. et la fin du match.
+- Avec cette liste l'écran de combat est plus serré. Les listes vont jusqu'aux bords de l'écran, le haut est plus petit, les touches pressées défilent sur une ligne sous les noms, et un joueur seul a son stick et ses boutons au milieu. ROUND et FIGHT ! sont plus gros, par-dessus tout l'écran. Une case de l'onglet Écrans rend l'écran de la 1.41.
+- À deux joueurs, les coups désespérés qui peuvent sortir grossissent, et les coups spéciaux rapetissent pendant ce temps.
+- The King of Fighters 2001 : une équipe de quatre combattants perdait le match à son troisième K.O. Le match va maintenant jusqu'au dernier combattant qu'une équipe aligne.
+- The King of Fighters '98 en mode Extra : MAXIMUM n'était plus vu dès qu'un équipier était battu.
+- Les flèches et les boutons ont des bords lisses.
+- Une partie de l'écran HD qui échoue est maintenant laissée de côté seule, là où tout l'écran repassait à l'affichage LED.
+
 ## 1.41.0
 
 ### English
