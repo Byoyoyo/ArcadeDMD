@@ -28,11 +28,11 @@ LEAD_PALE = (92, 118, 160)        # the leader's move while its stocks are not t
 LEAD_NAME = (206, 228, 255)       # its name once it can come out / son nom quand il peut sortir
 BESIDE = 252                      # with two players, the width of the desperation moves beside the special moves,
 FORWARD = (350, 326, 302, 276)    # and the widths they may take once one can come out / et celles qu'ils peuvent prendre
-# trial (ARCADEDMD_FIGHT_BIGDM=1): beside another player the desperation moves that can come out get bigger still, over
-# the whole height of the panel and wider, and the special moves smaller meanwhile / essai : à deux joueurs les coups
-# désespérés possibles grossissent encore, sur toute la hauteur du panneau et plus larges, les coups spéciaux plus petits
-# and without a frame of their own, which the bigger arrows touched / et sans cadre à eux, que les flèches touchaient
-BIG = os.environ.get("ARCADEDMD_FIGHT_BIGDM") == "1"
+# beside another player the desperation moves that can come out get bigger still, over the whole height of the panel and
+# wider, without a frame of their own (bigger arrows touched it), and the special moves smaller meanwhile;
+# ARCADEDMD_FIGHT_BIGDM=0 gives the cards of before back / à deux joueurs les coups désespérés possibles grossissent
+# encore, sur toute la hauteur du panneau et plus larges, sans cadre à eux, les coups spéciaux plus petits pendant ce temps
+BIG = os.environ.get("ARCADEDMD_FIGHT_BIGDM", "1") != "0"
 FORWARD_BIG = (450, 425, 400, 375, 350, 326, 302, 276)
 
 
@@ -245,7 +245,7 @@ def _card_size(hd, n, room, tall, k):
     nf0 = min(S(15), int(small * 0.34)) if tight else S(15)
     r0 = min(S(11), int(small * (0.23 if tight else 0.27)))
     ch1 = min(S(84), tall / n)
-    nf1 = min(S(22) if n <= 2 else S(18) if n == 3 else S(15), int(ch1 * 0.29))
+    nf1 = max(S(12), min(S(22) if n <= 2 else S(18) if n == 3 else S(15), int(ch1 * 0.29)))
     r1 = min(S(20), int((ch1 - nf1 - S(8)) / 2))
     yn1, yc1 = S(1) + nf1 / 2, nf1 + S(2) + (ch1 - nf1 - S(2) - S(5)) / 2
     return (_lerp(small, ch1, k), int(_lerp(nf0, nf1, k)), int(_lerp(r0, r1, k)), _lerp(small * 0.28, yn1, k),

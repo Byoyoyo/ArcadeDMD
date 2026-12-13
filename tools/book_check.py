@@ -87,9 +87,21 @@ def check_layout():
             if wd > S(hd_book.BESIDE):                            # his desperation moves widen: his special moves still read
                 held(f"{key} {name}, desperation moves forward", cards, span - wd, 9, 12, False)
             seen += 1
+    # forward, each row keeps its name clear of its arrows and its arrows clear of the row under them, within the
+    # height: bigger arrows touched the frame of their card, and the last card ran down to the frame of the panel
+    # (1.41 test 16) / devant, chaque ligne garde son nom à l'écart de ses flèches et ses flèches de la ligne du dessous
+    for room, tall in ((157, 158), (157, 170), (163, 175)):
+        for n in range(1, 5):
+            ch, nf, r, yn, yc = hd_book._card_size(hd, n, S(room), S(tall), 1.0)
+            where = f"{n} desperation moves forward in {tall} px"
+            assert n * ch <= S(tall) + 0.5 and yn - nf / 2 >= 0, f"{where}: out of the height"
+            assert yn + nf / 2 <= yc - r + S(1) and yc + r + S(3) <= ch, f"{where}: a name or the next row against the arrows ({ch}, {nf}, {r}, {yn}, {yc})"
+            assert r >= S(9) and nf >= S(12), f"{where}: too small to read ({r}, {nf})"
+            small = hd_book._card_size(hd, n, S(room), S(tall), 0.0)
+            assert r >= small[2] and ch >= small[0] and (n > 3 or r > small[2]), f"{where}: bigger than when none can come out ({r}, {small[2]})"
     most = sum(1 for wd in wider.values() if wd >= S(hd_book.FORWARD[0]))
     assert most * 2 > seen, f"the desperation moves come forward at their widest for most fighters ({most} of {seen})"
-    assert wider[("kof98", "ROBERT")] == S(350) and wider[("kof97", "KIM")] == S(350), "the fighters of the recorded games"
+    assert wider[("kof98", "ROBERT")] == S(350) and wider[("kof97", "KIM")] >= S(350), "the fighters of the recorded games"
     pygame.quit()
     return seen, most
 
@@ -156,6 +168,10 @@ def check_screen():
     both, one = play("kof97", "kof97-20261109-131539.log", 276.0, (282.0, 289.0))
     assert both[0] == {"p1": 0.0, "p2": 0.0} and both[1] >= 2, f"two players: a book each ({both[:2]})"
     assert one[0]["p2"] > 0.9 and one[0]["p1"] < 0.1, f"only the player who can do one sees his come forward ({one[0]})"
+    # forward they are bigger and stop above the bottom margin of the panel, whose frame they ran down to
+    fwd, = play("kof97", "kof97-20261212-182332.log", 149.0, (151.6,))
+    assert fwd[0]["p1"] > 0.9, f"a stock: the desperation moves of player 1 forward ({fwd[0]})"
+    assert lit(fwd[2], 420, 820, 300, 440) and not lit(fwd[2], 420, 820, 446, 451), "forward, nothing drawn in the bottom margin of the panel"
     # "fight_book": false gives the panel of the desperation moves alone back, PRESS START big on the side nobody plays
     off, = play("kof98", "kof98-20261109-165045.log", 34.0, (36.0,), {"fight_book": False})
     assert off[0] == {} and off[1] == 0, f"turned off: no book ({off[:2]})"
