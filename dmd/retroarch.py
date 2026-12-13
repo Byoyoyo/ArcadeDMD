@@ -32,7 +32,7 @@ import zlib
 
 from . import wincore
 from .i18n import tr
-from .memvalues import (OBJECT_MARK, decode, find_object, game_values, mark_ok, object_spec, parse_addr, placed,
+from .memvalues import (decode, find_object, game_values, mark_ok, object_mark, object_specs, parse_addr, placed,
                         target, value_size, value_span)
 
 DEFAULT_PORT = 55355
@@ -874,8 +874,8 @@ class RetroArchSource:
                         "shot_at": -9.0, "shots": 0, "shot_seen": None, "shot_check": 0.0}
         # values kept in an object the game places anew at each match (The King of Fighters 2003): looked for in the
         # whole memory, read once it is found / des valeurs rangées dans un objet que le jeu replace à chaque match
-        self.session.update({"obj": object_spec(game), "obj_values": values, "obj_at": None, "obj_try": 0.0,
-                             "obj_names": set()})
+        self.session.update({"objs": {n: {"spec": sp, "at": None, "names": set()} for n, sp in object_specs(game).items()},
+                             "obj_values": values, "obj_try": 0.0})
         robot = robot_running(getattr(self.library, "root", "."))
         self.session["robot"] = robot
         if self.dump_all or robot or (isinstance(game, dict) and game.get("ram_dump")):
@@ -1166,47 +1166,58 @@ class RetroArchSource:
         self.log(tr(f"mémoire : {d['n']} instantané(s) écrit(s) dans {d['path']}", f"memory: {d['n']} snapshot(s) written to {d['path']}"))
 
     def _object_tick(self, s, now):
-        """The object of the game is looked for, once a second while it is not there: its table of slots read once, the
-        requests sent together, its mark sought in each slot. Found, its values join the others. / L'objet du jeu est
-        cherché, une fois par seconde tant qu'il n'est pas là : sa table de cases lue une fois, les demandes envoyées
-        ensemble. Trouvé, ses valeurs rejoignent les autres."""
-        spec = s.get("obj")
-        if spec is None or s["obj_at"] is not None or now < s["obj_try"]:
+        """The objects of the game are looked for, once a second while one is not there: their table of slots read
+        once, the requests sent together, each mark sought in the slots. Found, the values of an object join the
+        others. / Les objets du jeu sont cherchés, une fois par seconde tant qu'il en manque un : leur table de cases
+        lue une fois, les demandes envoyées ensemble. Trouvé, un objet donne ses valeurs avec les autres."""
+        missing = [o for o in (s.get("objs") or {}).values() if o["at"] is None]
+        if not missing or now < s["obj_try"]:
             return
         s["obj_try"] = now + OBJECT_EVERY
         lay = s["layout"]
-        lo, hi = max(spec["from"], lay.base), min(spec["to"], lay.base + lay.size)
+        lo = max(min(o["spec"]["from"] for o in missing), lay.base)
+        hi = min(max(o["spec"]["to"] for o in missing), lay.base + lay.size)
         got = lay.read_cpu_many(self.client, [(lo, hi - 1)], sure=True) if hi > lo else None
-        where = find_object(spec, got[0][1], got[0][0]) if got else None
-        if where is None:
+        if not got:
             return
-        extra = {n: d for n, d in placed(s["obj_values"], spec, where).items()
-                 if value_span(d) is not None and s["layout"].contains(*value_span(d))}
-        s["obj_at"], s["obj_names"] = where, set(extra)
-        s["defs"] = dict(s["defs"], **extra)
-        s["clusters"] = make_clusters(s["defs"])
-        self.log(tr(f"RetroArch : l'objet du jeu est en 0x{where:X}, {len(extra) - 1} valeurs y sont lues.",
-                    f"RetroArch: the object of the game is at 0x{where:X}, {len(extra) - 1} values are read there."))
+        found = []
+        for o in missing:
+            where = find_object(o["spec"], got[0][1], got[0][0], s["last"])
+            if where is None:
+                continue
+            extra = {n: d for n, d in placed(s["obj_values"], o["spec"], where).items()
+                     if value_span(d) is not None and lay.contains(*value_span(d))}
+            o["at"], o["names"] = where, set(extra)
+            s["defs"] = dict(s["defs"], **extra)
+            found.append(f"{o['spec']['name']} 0x{where:X}")
+        if found:
+            s["clusters"] = make_clusters(s["defs"])
+            self.log(tr("RetroArch : objets du jeu trouvés, " + ", ".join(found) + ".",
+                        "RetroArch: objects of the game found, " + ", ".join(found) + "."))
 
     def _object_check(self, s, vals):
-        """Its mark read again with its values: no longer there, the object is gone (the match is over), what was read
-        at its place is not kept and its values are forgotten: kept, the next team stood crossed out under an empty bar
-        until its own match (The King of Fighters 2003 on the cabinet, 13 December 2026). / Sa marque relue avec ses
-        valeurs : absente, l'objet est parti, et ses valeurs sont oubliées ; gardées, l'équipe suivante restait barrée
-        sous une barre vide jusqu'à son match."""
-        spec = s.get("obj")
-        if spec is None or s["obj_at"] is None:
-            return
-        if mark_ok(spec, vals.pop(OBJECT_MARK, None)):
-            return
-        for n in s["obj_names"]:
-            if n != OBJECT_MARK:
-                vals[n] = None
-        s["defs"] = {n: d for n, d in s["defs"].items() if n not in s["obj_names"]}
-        s["clusters"] = make_clusters(s["defs"])
-        self.log(tr(f"RetroArch : l'objet du jeu n'est plus en 0x{s['obj_at']:X}.",
-                    f"RetroArch: the object of the game is no longer at 0x{s['obj_at']:X}."))
-        s["obj_at"], s["obj_names"] = None, set()
+        """The mark of each object read again with its values: no longer there, the object is gone (the match is over),
+        what was read at its place is not kept and its values are forgotten: kept, the next team stood crossed out
+        under an empty bar until its own match (The King of Fighters 2003 on the cabinet, 13 December 2026). / La
+        marque de chaque objet relue avec ses valeurs : absente, l'objet est parti, et ses valeurs sont oubliées ;
+        gardées, l'équipe suivante restait barrée sous une barre vide jusqu'à son match."""
+        gone = []
+        for o in (s.get("objs") or {}).values():
+            if o["at"] is None:
+                continue
+            mark = object_mark(o["spec"])
+            if mark_ok(o["spec"], vals.pop(mark, None)):
+                continue
+            for n in o["names"]:
+                if n != mark:
+                    vals[n] = None
+            s["defs"] = {n: d for n, d in s["defs"].items() if n not in o["names"]}
+            gone.append(f"{o['spec']['name']} 0x{o['at']:X}")
+            o["at"], o["names"] = None, set()
+        if gone:
+            s["clusters"] = make_clusters(s["defs"])
+            self.log(tr("RetroArch : objets du jeu partis, " + ", ".join(gone) + ".",
+                        "RetroArch: objects of the game gone, " + ", ".join(gone) + "."))
 
     def _poll_values(self):
         s = self.session

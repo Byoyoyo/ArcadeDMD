@@ -57,37 +57,75 @@ def value_size(d):
 OBJECT_MARK = "__object"      # the value that reads the mark of the object again, with its values / relit sa marque
 
 
-def object_spec(game):
-    """A game that keeps values in an object it places anew at each match, anywhere in a table of slots (The King of
-    Fighters 2003 and the object of its bars, named GAUGE): "object" in "memory" gives its mark ("bytes" in hex, "at"
-    that offset in the object, and "head", the bytes it starts with, when other objects carry the same mark) and the
-    slots to look at ("from", "to", "step"). Its values carry "object" and "off",
-    their offset in it, and no "addr". None for the other games.
-    / Un jeu qui range des valeurs dans un objet qu'il replace à chaque match, n'importe où dans une table de cases."""
+def object_specs(game):
+    """A game that keeps values in objects it places anew at each match, anywhere in a table of slots (The King of
+    Fighters 2003: the object of its bars, named GAUGE, and one for each fighter, named FIGHTER): "objects" in "memory"
+    names each one and gives its mark ("bytes" in hex, "at" that offset in the object, and "head", the bytes it starts
+    with, when other objects carry the same mark) and the slots to look at ("from", "to", "step"). Where several
+    objects carry the mark, "where" tells the one meant: a list of {"off", "mask", "eq"}, the byte at that offset of
+    the object, under that mask, equal to a number or to a value read elsewhere, named; the object is then the only
+    slot that fits, and unknown while none or several do. Its values carry "object", that name, and "off", their offset
+    in it, and no "addr". {name: spec}, empty for the other games.
+    / Un jeu qui range des valeurs dans des objets qu'il replace à chaque match, n'importe où dans une table de cases :
+    "objects" nomme chacun, donne sa marque et les cases à regarder. Quand plusieurs objets portent la marque, "where"
+    dit lequel : des octets de l'objet égaux à un nombre ou à une valeur lue ailleurs ; l'objet est alors la seule
+    case qui convient, inconnu tant qu'aucune ou plusieurs conviennent."""
     mem = game.get("memory") if isinstance(game, dict) else None
-    o = mem.get("object") if isinstance(mem, dict) else None
-    if not isinstance(o, dict):
-        return None
-    try:
-        sig = bytes.fromhex(str(o.get("bytes") or ""))
-        head = bytes.fromhex(str(o.get("head") or ""))
-    except ValueError:
-        return None
-    at, lo, hi, step = (parse_addr(o.get(k)) for k in ("at", "from", "to", "step"))
-    if len(sig) < 4 or None in (at, lo, hi, step) or step <= 0 or hi <= lo:
-        return None
-    return {"bytes": sig, "at": at, "from": lo, "to": hi, "step": step, "head": head}
+    objs = mem.get("objects") if isinstance(mem, dict) else None
+    out = {}
+    for name, o in (objs.items() if isinstance(objs, dict) else ()):
+        if not isinstance(o, dict):
+            continue
+        try:
+            sig = bytes.fromhex(str(o.get("bytes") or ""))
+            head = bytes.fromhex(str(o.get("head") or ""))
+        except ValueError:
+            continue
+        at, lo, hi, step = (parse_addr(o.get(k)) for k in ("at", "from", "to", "step"))
+        if len(sig) < 4 or None in (at, lo, hi, step) or step <= 0 or hi <= lo:
+            continue
+        where, good = [], isinstance(o.get("where", []), list)
+        for c in (o.get("where") or []) if good else ():
+            off = parse_addr(c.get("off")) if isinstance(c, dict) else None
+            mask, eq = (c.get("mask", 0xFF), c.get("eq")) if isinstance(c, dict) else (None, None)
+            if (off is None or isinstance(mask, bool) or not isinstance(mask, int) or isinstance(eq, bool)
+                    or not isinstance(eq, (int, str))):
+                good = False
+                break
+            where.append((off, mask, eq))
+        if good:
+            out[name] = {"name": name, "bytes": sig, "at": at, "from": lo, "to": hi, "step": step, "head": head,
+                         "where": where}
+    return out
 
 
-def find_object(spec, mem, base):
-    """Where the object is, in a copy of the memory that starts at base, or None. / Où est l'objet, ou None."""
-    n, head = len(spec["bytes"]), spec.get("head") or b""
+def find_object(spec, mem, base, values=None):
+    """Where the object is, in a copy of the memory that starts at base, or None: the first slot that carries its
+    mark, or with "where" the only one that fits, the values read elsewhere given by name.
+    / Où est l'objet, ou None : la première case qui porte sa marque, ou avec "where" la seule qui convient."""
+    n, head, where = len(spec["bytes"]), spec.get("head") or b"", spec.get("where") or ()
+    hits = []
     for a in range(spec["from"], spec["to"], spec["step"]):
         i = a + spec["at"] - base
-        if (i >= 0 and i + n <= len(mem) and bytes(mem[i:i + n]) == spec["bytes"]
+        if not (i >= 0 and i + n <= len(mem) and bytes(mem[i:i + n]) == spec["bytes"]
                 and bytes(mem[a - base:a - base + len(head)]) == head):
+            continue
+        if not where:
             return a
-    return None
+        for off, mask, eq in where:
+            want = (values or {}).get(eq) if isinstance(eq, str) else eq
+            j = a + off - base
+            if (isinstance(want, bool) or not isinstance(want, (int, float)) or not 0 <= j < len(mem)
+                    or (int(mem[j]) & mask) != want):
+                break
+        else:
+            hits.append(a)
+    return hits[0] if len(hits) == 1 else None
+
+
+def object_mark(spec):
+    """The name of the value that reads the mark of this object again. / Le nom de la valeur qui relit sa marque."""
+    return OBJECT_MARK + ":" + spec["name"]
 
 
 def placed(values, spec, where):
@@ -96,12 +134,12 @@ def placed(values, spec, where):
     celle qui relit sa marque."""
     out = {}
     for name, d in values.items():
-        off = parse_addr(d.get("off")) if isinstance(d, dict) and d.get("object") else None
+        off = parse_addr(d.get("off")) if isinstance(d, dict) and d.get("object") == spec["name"] else None
         if off is not None:
             e = {k: v for k, v in d.items() if k not in ("object", "off")}
             e["addr"] = "0x%X" % (where + off)
             out[name] = e
-    out[OBJECT_MARK] = {"addr": "0x%X" % (where + spec["at"]), "type": "u32"}
+    out[object_mark(spec)] = {"addr": "0x%X" % (where + spec["at"]), "type": "u32"}
     return out
 
 

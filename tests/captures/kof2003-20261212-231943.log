@@ -1,4 +1,4 @@
-# {"version": "1.41.0", "game": "kof2003", "system": "kof2003", "parent": null, "title": "The King of Fighters 2003", "date": "2026-12-12 23:19:43", "values": ["_end", "_in_p1", "_in_p2", "_p1_ch0", "_p1_ch1", "_p1_ch2", "_p1_hp0", "_p1_hp1", "_p1_hp2", "_p1_ring", "_p1_st0", "_p1_st1", "_p1_st2", "_p2_ch0", "_p2_ch1", "_p2_ch2", "_p2_hp0", "_p2_hp1", "_p2_hp2", "_p2_ring", "_p2_st0", "_p2_st1", "_p2_st2", "_pow", "_pow_p2", "_stock", "_stock_p2", "_time_sub", "beat", "beat_p2", "bios_frames", "bios_mode", "bios_mvs", "bios_request", "bios_timer", "coin_press", "coin_side", "credits", "p1_char", "p1_mode", "p2_char", "p2_mode", "score", "score_p2", "time"], "epoch": 1797113983.259, "from_memory": ["_p1_hp0", "_p1_hp1", "_p1_hp2", "_p1_st0", "_p1_st1", "_p1_st2", "_p2_hp0", "_p2_hp1", "_p2_hp2", "_p2_st0", "_p2_st1", "_p2_st2", "_pow", "_pow_p2", "_stock", "_stock_p2"]}
+# {"version": "1.41.0", "game": "kof2003", "system": "kof2003", "parent": null, "title": "The King of Fighters 2003", "date": "2026-12-12 23:19:43", "values": ["_end", "_in_p1", "_in_p2", "_p1_ch0", "_p1_ch1", "_p1_ch2", "_p1_dir0", "_p1_dir1", "_p1_dir2", "_p1_hp0", "_p1_hp1", "_p1_hp2", "_p1_ring", "_p1_st0", "_p1_st1", "_p1_st2", "_p2_ch0", "_p2_ch1", "_p2_ch2", "_p2_dir0", "_p2_dir1", "_p2_dir2", "_p2_hp0", "_p2_hp1", "_p2_hp2", "_p2_ring", "_p2_st0", "_p2_st1", "_p2_st2", "_pow", "_pow_p2", "_stock", "_stock_p2", "_time_sub", "beat", "beat_p2", "bios_frames", "bios_mode", "bios_mvs", "bios_request", "bios_timer", "coin_press", "coin_side", "credits", "p1_char", "p1_mode", "p2_char", "p2_mode", "score", "score_p2", "time"], "epoch": 1797113983.259, "from_memory": ["_p1_dir0", "_p1_dir1", "_p1_dir2", "_p2_dir0", "_p2_dir1", "_p2_dir2"]}
 0.000 _in_p1 253
 0.000 _in_p2 253
 0.001 p1_mode 253
@@ -336,6 +336,12 @@
 41.825 _time_sub 30
 41.945 _time_sub 23
 42.105 _time_sub 14
+42.499 _p1_dir0 2
+42.499 _p1_dir1 2
+42.499 _p1_dir2 2
+42.499 _p2_dir0 0
+42.499 _p2_dir1 0
+42.499 _p2_dir2 0
 46.705 time 60
 46.705 _time_sub 117
 46.825 _time_sub 110
@@ -596,10 +602,12 @@
 66.431 _time_sub 58
 66.529 _in_p2 5
 66.551 _time_sub 51
+66.551 _p1_dir1 0
 66.731 _time_sub 41
 66.796 _in_p2 4
 66.829 _in_p2 0
 66.851 _time_sub 33
+66.851 _p2_dir0 2
 67.031 _time_sub 22
 67.145 _in_p2 4
 67.151 _time_sub 15
@@ -822,6 +830,7 @@
 84.391 _time_sub 115
 84.391 _p1_ring 0
 84.391 p1_char "ROBERT"
+84.391 _p1_dir0 0
 84.531 _time_sub 106
 84.645 _in_p2 8
 84.651 _time_sub 99
@@ -907,6 +916,7 @@
 90.832 _time_sub 89
 90.832 _p1_ring 2
 90.832 p1_char "JOE"
+90.832 _p1_dir2 0
 90.981 _time_sub 79
 91.101 _time_sub 72
 91.281 _time_sub 62
@@ -1227,6 +1237,8 @@
 112.861 time 28
 112.861 _time_sub 120
 112.981 _time_sub 112
+112.981 _p1_dir0 2
+112.981 _p2_dir0 0
 113.078 _in_p1 4
 113.164 _time_sub 102
 113.281 _time_sub 95
@@ -1473,9 +1485,11 @@
 131.377 _in_p2 1
 131.401 _time_sub 27
 131.521 _time_sub 20
+131.521 _p1_dir0 0
 131.681 _time_sub 10
 131.694 _in_p2 5
 131.801 _time_sub 3
+131.801 _p2_dir0 2
 131.861 _in_p2 4
 131.946 _in_p2 6
 131.961 time 19

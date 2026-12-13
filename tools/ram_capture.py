@@ -24,34 +24,48 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import ram_diff  # noqa: E402
 from dmd.capture import read_capture  # noqa: E402
-from dmd.memvalues import OBJECT_MARK, decode, find_object, game_values, mark_ok, object_spec, placed  # noqa: E402
+from dmd.memvalues import decode, find_object, game_values, mark_ok, object_mark, object_specs, placed  # noqa: E402
 
 
 CLOCKS = ("time", "frames", "timer")          # values that change at every reading, whatever happens / à chaque lecture
 
 
-def from_memory(head, snaps, defs, names, shift=0.0, readings=(), spec=None, values=None):
+def from_memory(head, snaps, defs, names, shift=0.0, readings=(), specs=None, values=None):
     """[(t, name, value)] each time one of these values changes in the memory recorded. readings: [(t, True when a
     value other than a clock changed)] the times the capture read the memory itself. A change is then written at the
     capture's own reading within the quarter of a second its snapshot covers, the last one where something happened if
     there is one, else the last one: what the game changes together is read together, as on the cabinet.
     / Chaque changement, écrit à la lecture de la capture que couvre son instantané : ce que le jeu change ensemble est
     lu ensemble, comme sur la borne."""
-    base, rows, last, before, where = head["base"], [], {}, None, None
-    fixed = set(defs)
+    base, rows, last, before, where = head["base"], [], {}, None, {}
+    fixed = dict(defs)
+    held = [n for n, d in (values or {}).items() if isinstance(d, dict) and d.get("object")]
     for t, data in snaps:
         def getb(a, data=data):
             off = a - base
             return data[off] if 0 <= off < len(data) else None
-        if spec is not None:
-            # the object the game places anew at each match: found by its mark, its values read where it is
-            # l'objet que le jeu replace à chaque match : trouvé par sa marque, ses valeurs lues là où il est
-            if where is not None and not mark_ok(spec, decode(placed({}, spec, where)[OBJECT_MARK], getb, True)):
-                where = None
-            if where is None:
-                where = find_object(spec, data, base)
-            defs = dict(defs, **({n: d for n, d in placed(values or {}, spec, where).items() if n != OBJECT_MARK}
-                                 if where is not None else {n: {} for n in defs if n not in fixed}))
+        if specs:
+            # the objects the game places anew at each match: found by their mark, their values read where they are,
+            # and unknown while they are not there / les objets que le jeu replace à chaque match : trouvés par leur
+            # marque, leurs valeurs lues là où ils sont, inconnues tant qu'ils n'y sont pas
+            defs = dict(fixed, **{n: {} for n in held})
+            known = {}                                            # the values an object is told apart by / qui le désignent
+            for spec in specs.values():
+                for _, _, eq in spec.get("where") or ():
+                    if isinstance(eq, str) and eq not in known and (values or {}).get(eq, {}).get("addr"):
+                        try:
+                            known[eq] = decode(values[eq], getb, True)
+                        except (TypeError, ValueError, IndexError):
+                            pass
+            for name, spec in specs.items():
+                w = where.get(name)
+                if w is not None and not mark_ok(spec, decode(placed({}, spec, w)[object_mark(spec)], getb, True)):
+                    w = None
+                if w is None:
+                    w = find_object(spec, data, base, known)
+                where[name] = w
+                if w is not None:
+                    defs.update({n: d for n, d in placed(values or {}, spec, w).items() if n != object_mark(spec)})
         at = max(0.0, t + shift)
         if before is not None:
             inside = [r for r in readings if before < r[0] <= at]
@@ -93,22 +107,22 @@ def main(argv):
         game = json.load(f)
     values = game_values(game, head.get("rom") or key)
     defs = {n: d for n, d in values.items() if isinstance(d, dict) and d.get("addr")}
-    spec = object_spec(game)
-    inside = sorted(n for n, d in values.items() if isinstance(d, dict) and d.get("object")) if spec else []
+    specs = object_specs(game)
+    inside = sorted(n for n, d in values.items() if isinstance(d, dict) and d.get("object") in specs)
     if a.capture:
         chead, rows = read_capture(a.capture)
         have = set(chead.get("values") or []) | {n for _, n, _ in rows}
         names = sorted(n for n in list(defs) + inside if n not in have)
         # both clocks start with the game: the memory's seconds are brought to the capture's / les deux horloges
         shift = (head.get("epoch") or 0) - (chead.get("epoch") or head.get("epoch") or 0)
-        added = from_memory(head, snaps, defs, names, shift, readings_of(rows, defs), spec, values)
+        added = from_memory(head, snaps, defs, names, shift, readings_of(rows, defs), specs, values)
         end = [r for r in rows if r[1] == "_end"]
         rows = sorted([r for r in rows if r[1] != "_end"] + added, key=lambda r: r[0]) + end
         chead = dict(chead, values=sorted(have | set(names)), from_memory=names)
         out = a.out or os.path.splitext(a.capture)[0] + "-full.log"
     else:
         names = sorted(list(defs) + inside)
-        rows = from_memory(head, snaps, defs, names, spec=spec, values=values)
+        rows = from_memory(head, snaps, defs, names, specs=specs, values=values)
         chead = {"version": head.get("version"), "game": key, "system": head.get("rom") or key, "parent": None,
                  "title": game.get("title"), "date": head.get("date"), "values": names, "epoch": head.get("epoch"),
                  "from_memory": names}

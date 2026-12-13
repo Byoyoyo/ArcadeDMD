@@ -26,14 +26,126 @@
  },
  "scene_from": "neogeo_combat",
  "memory": {
-  "object": {
-   "bytes": "4741554745",
-   "head": "0001F07A",
-   "at": "0x10",
-   "from": "0x100000",
-   "to": "0x108000",
-   "step": "0x180",
-   "note": "the game draws its bars from an object of its table of 0x180-byte slots, named GAUGE at its byte 0x10 (two smaller objects carry the name too, this one starts with the address of its routine, \"head\"), which it places anew at each match: at 0x105100 and 0x107680 in two games on the cabinet of 12 December 2026, at 0x103300 and 0x106D80 in a robot's recording of 15 November. The values that carry \"object\" are read \"off\" bytes into it, once its name is found in one of the slots; under MAME they are not read"
+  "objects": {
+   "note": "the objects the game places anew at each match in its table of 0x180-byte slots, each found by the name it carries at its byte 0x10 (\"bytes\", \"at\"), by the bytes it starts with where given (\"head\"), and among the objects of the same name by what \"where\" asks of its bytes",
+   "gauge": {
+    "bytes": "4741554745",
+    "head": "0001F07A",
+    "at": "0x10",
+    "from": "0x100000",
+    "to": "0x108000",
+    "step": "0x180",
+    "note": "the game draws its bars from an object of its table of 0x180-byte slots, named GAUGE at its byte 0x10 (two smaller objects carry the name too, this one starts with the address of its routine, \"head\"), which it places anew at each match: at 0x105100 and 0x107680 in two games on the cabinet of 12 December 2026, at 0x102A00 in one of the 13th, at 0x103300 and 0x106D80 in a robot's recording of 15 November. The values that carry its name in \"object\" are read \"off\" bytes into it, once its name is found in one of the slots; under MAME they are not read"
+   },
+   "p1a": {
+    "bytes": "46494748544552",
+    "at": "0x10",
+    "from": "0x100000",
+    "to": "0x108000",
+    "step": "0x180",
+    "where": [
+     {
+      "off": "0x1D",
+      "mask": 1,
+      "eq": 1
+     },
+     {
+      "off": "0x1F",
+      "eq": "_p1_ch0"
+     }
+    ],
+    "note": "each fighter has an object named FIGHTER in the same table, six of them from the moment the teams come in to the end of the match. Its word 0x1E holds the number of the fighter, the one the game lists for the team (\"_p1_ch0\"), and bit 0 of its byte 0x1D is set for player 1's fighters and clear for player 2's (1 against 2 for a second player, 8 for the computer): so in three games on the cabinet (12 and 13 December 2026) and in a robot's recording of 15 November, where the six objects do not follow the order of the teams in the table. The object of a fighter is the only one that fits both, and stays unknown when two do"
+   },
+   "p1b": {
+    "bytes": "46494748544552",
+    "at": "0x10",
+    "from": "0x100000",
+    "to": "0x108000",
+    "step": "0x180",
+    "where": [
+     {
+      "off": "0x1D",
+      "mask": 1,
+      "eq": 1
+     },
+     {
+      "off": "0x1F",
+      "eq": "_p1_ch1"
+     }
+    ]
+   },
+   "p1c": {
+    "bytes": "46494748544552",
+    "at": "0x10",
+    "from": "0x100000",
+    "to": "0x108000",
+    "step": "0x180",
+    "where": [
+     {
+      "off": "0x1D",
+      "mask": 1,
+      "eq": 1
+     },
+     {
+      "off": "0x1F",
+      "eq": "_p1_ch2"
+     }
+    ]
+   },
+   "p2a": {
+    "bytes": "46494748544552",
+    "at": "0x10",
+    "from": "0x100000",
+    "to": "0x108000",
+    "step": "0x180",
+    "where": [
+     {
+      "off": "0x1D",
+      "mask": 1,
+      "eq": 0
+     },
+     {
+      "off": "0x1F",
+      "eq": "_p2_ch0"
+     }
+    ]
+   },
+   "p2b": {
+    "bytes": "46494748544552",
+    "at": "0x10",
+    "from": "0x100000",
+    "to": "0x108000",
+    "step": "0x180",
+    "where": [
+     {
+      "off": "0x1D",
+      "mask": 1,
+      "eq": 0
+     },
+     {
+      "off": "0x1F",
+      "eq": "_p2_ch1"
+     }
+    ]
+   },
+   "p2c": {
+    "bytes": "46494748544552",
+    "at": "0x10",
+    "from": "0x100000",
+    "to": "0x108000",
+    "step": "0x180",
+    "where": [
+     {
+      "off": "0x1D",
+      "mask": 1,
+      "eq": 0
+     },
+     {
+      "off": "0x1F",
+      "eq": "_p2_ch2"
+     }
+    ]
+   }
   },
   "cpu": ":maincpu",
   "values": {
@@ -153,6 +265,48 @@
     "addr": "0x107D1B",
     "type": "u8",
     "note": "P2, which of the three is in the ring, 0 to 2 (FBNeo training mode by peon2 and contributors)"
+   },
+   "_p1_dir0": {
+    "object": "p1a",
+    "off": "0x0F",
+    "type": "u8",
+    "mask": 2,
+    "note": "P1, the side fighter A faces, in its own object: bit 1 of its byte 0x0F, set facing right. Over three games on the cabinet (12 and 13 December 2026) and a robot's recording of 15 November, 1820 readings of the memory in all, the fighter in the ring faced the other one, by the places of the two across the stage (the word 0x24 of the object), in 97 to 100 % of the readings of each; the others fall where a fighter has jumped over the other one and not turned yet"
+   },
+   "_p1_dir1": {
+    "object": "p1b",
+    "off": "0x0F",
+    "type": "u8",
+    "mask": 2,
+    "note": "P1, the side fighter B faces"
+   },
+   "_p1_dir2": {
+    "object": "p1c",
+    "off": "0x0F",
+    "type": "u8",
+    "mask": 2,
+    "note": "P1, the side fighter C faces"
+   },
+   "_p2_dir0": {
+    "object": "p2a",
+    "off": "0x0F",
+    "type": "u8",
+    "mask": 2,
+    "note": "P2, the side fighter A faces"
+   },
+   "_p2_dir1": {
+    "object": "p2b",
+    "off": "0x0F",
+    "type": "u8",
+    "mask": 2,
+    "note": "P2, the side fighter B faces"
+   },
+   "_p2_dir2": {
+    "object": "p2c",
+    "off": "0x0F",
+    "type": "u8",
+    "mask": 2,
+    "note": "P2, the side fighter C faces"
    },
    "_in_p1": {
     "addr": "0x10FD96",
@@ -289,6 +443,33 @@
   }
  },
  "derived": {
+  "_p1_dir": {
+   "eq": [
+    {
+     "pick": [
+      "_p1_dir0",
+      "_p1_dir1",
+      "_p1_dir2"
+     ],
+     "at": "_p1_ring"
+    },
+    2
+   ],
+   "note": "the side player 1's fighter in the ring faces, 1 facing right and 0 facing left, as in the other King of Fighters: the arrows of the book follow it and a motion of the stick is read that way only"
+  },
+  "_p2_dir": {
+   "eq": [
+    {
+     "pick": [
+      "_p2_dir0",
+      "_p2_dir1",
+      "_p2_dir2"
+     ],
+     "at": "_p2_ring"
+    },
+    2
+   ]
+  },
   "p1_char": {
    "distinct": [
     "_p1_ch0",
