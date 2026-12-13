@@ -498,7 +498,12 @@
   "stock_gauge": 48,
   "stock_max": 3,
   "sdm_stocks": 3,
-  "gauge_note": "the gauge holds its stocks, 0x30 each and three at most, as in '99 (\"stock_gauge\", \"stock_max\"): the panel shows a square for each stock and, in its bar, what is left over (\"pow_full\"), and MAX at three as the game writes it. A desperation move takes a stock, the game's flag tells it (\"_dm\"). The stronger one takes three at once by the game's command list (\"sdm_stocks\", SDM ! on the panel): none came out in a recording, nor Counter Mode and Armor Mode (three stocks too), of which nothing is told. The strikers left (\"_strikers\") are shown after the stocks"
+  "modes": {
+   "77": {"name": "COUNTER MODE", "dm": true},
+   "78": {"name": "ARMOR MODE", "dm": false}
+  },
+  "modes_note": "the two modes started with three stocks, by the number the game gives their start (\"_p1_act\"): the gauge then counts down as their timer and they are over when it is empty; the panel writes their name as the game does on its gauge, with that timer, and brings the desperation moves forward in Counter Mode only (\"dm\"). In a game on the cabinet of 13 December 2026 (memory recording and 171 screenshots) player 1 started Counter Mode with A+B+C (0x4D) and a Ryuuko Ranbu came out in it, taking nothing more from the gauge; player 2 started Armor Mode with B+C+D (0x4E), and the game wrote COUNTER MODE and ARMOR MODE for some eleven seconds each. That no desperation move comes out in Armor Mode is the game's rule, none was tried in it",
+  "gauge_note": "the gauge holds its stocks, 0x30 each and three at most, as in '99 (\"stock_gauge\", \"stock_max\"): the panel shows a square for each stock and, in its bar, what is left over (\"pow_full\"), and MAX at three as the game writes it. A desperation move takes a stock, the game's flag tells it (\"_dm\"). The stronger one takes three at once by the game's command list (\"sdm_stocks\", SDM ! on the panel): Robert's Ryuuko Ranbu asked with both punches at once emptied the three stocks in a game on the cabinet of 13 December 2026. Counter Mode and Armor Mode take three stocks too (\"modes\"). The strikers left (\"_strikers\") are shown after the stocks"
  },
  "specials": {
   "note": "special moves and supers of each fighter, shown under a human player's name (1.38): from the command list of MAME (command.dat 0.273, Fabricio Coroquer and AntoPISA), made by tools/command_dat.py",
@@ -883,7 +888,7 @@
   "note": "names of the buttons on the HD screen, as in The King of Fighters '98"
  },
  "moves": {
-  "note": "the desperation moves of each fighter, shown under the name and brought forward when one can come out (a stock): numpad notation for a fighter facing right, a letter for a button, A/C either of the two, \"hold\" the steps to keep held; the supers of \"specials\" above, from the command list of MAME (command.dat 0.273). \"act\" the number the game gives the move as it starts (\"_p1_act\"; Robert's 0xB0, 0xBC for its stronger form in '99, Kim's 0xB1), where a recording taught it: the move told is then the game's, whatever the stick read. Robert's Ryuuko Ranbu and Kim's Hou'ou Kyaku came out with these commands in a game on the cabinet of 12 December 2026 (memory recording and 127 screenshots); the others are not checked in the game",
+  "note": "the desperation moves of each fighter, shown under the name and brought forward when one can come out (a stock): numpad notation for a fighter facing right, a letter for a button, A/C either of the two, \"hold\" the steps to keep held; the supers of \"specials\" above, from the command list of MAME (command.dat 0.273). \"act\" the number the game gives the move as it starts (\"_p1_act\"; Robert's 0xB0, 0xBC for its stronger form in '99, Kim's 0xB1), where a recording taught it: the move told is then the game's, whatever the stick read. Robert's Ryuuko Ranbu and Kim's Hou'ou Kyaku came out with these commands in a game on the cabinet of 12 December 2026 (memory recording and 127 screenshots); here Robert's stronger form, with both punches and three stocks, is 0xBC too, and the one that came out in Counter Mode 0xF8 (a game on the cabinet of 13 December 2026); the others are not checked in the game",
   "ANDY": [
    {"name": "CHOU REPPA DAN", "cmd": "21416", "btn": "B/D"},
    {"name": "ZAN'EI RYUUSEI KEN", "cmd": "2141236", "btn": "A/C"}
@@ -998,7 +1003,7 @@
    {"name": "TIGER SPIN", "cmd": "6321463214", "btn": "A/C"}
   ],
   "ROBERT": [
-   {"name": "RYUUKO RANBU", "cmd": "2363214", "btn": "A/C", "act": [176]},
+   {"name": "RYUUKO RANBU", "cmd": "2363214", "btn": "A/C", "act": [176, 188, 248]},
    {"name": "HAOH SHOUKOU KEN", "cmd": "641236", "btn": "A/C"},
    {"name": "KUZURYUU SEN", "cmd": "236236", "btn": "B/D"}
   ],

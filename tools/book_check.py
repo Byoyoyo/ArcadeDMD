@@ -290,6 +290,34 @@ def check_stocks():
     m.update(vals, {}, 5.2, "k", g, both)
     r = m.sides["p1"].result
     assert r is not None and r[2] == "SDM !", f"kof2000: SDM ! with three stocks at once ({r})"
+    # its two modes: started with three stocks, by the number the game gives their start; the gauge is then their timer,
+    # no stock is counted on it, and the desperation moves come out at will in Counter Mode, none in Armor Mode; a move
+    # told by the game's flag is one whatever the buttons / ses deux modes : la jauge est leur chrono, aucun stock
+    # n'y est compté, les coups désespérés sortent à volonté en Counter Mode, aucun en Armor Mode
+    m = Moves(Quiet())
+    vals = {"p1_char": "ROBERT", "p2_char": "KIM", "_pow": 0x90, "_pow_p2": 0x90, "_dm": 0, "_dm_p2": 0, "health": 60,
+            "health_p2": 60, "_p1_act": 0, "_p2_act": 0}
+    m.update(vals, {}, 1.0, "k", g, both)
+    vals.update(_pow=0x8F, _p1_act=77, _pow_p2=0x8E, _p2_act=78)
+    m.update(vals, {}, 1.2, "k", g, both)
+    s1, s2 = m.sides["p1"], m.sides["p2"]
+    assert s1.gmode and s1.gmode[0] == "COUNTER MODE" and s2.gmode and s2.gmode[0] == "ARMOR MODE", "kof2000: its modes"
+    assert m.gauge(vals, "") == (0x8F, 0) and m.gauge(vals, "_p2") == (0x8E, 0), "kof2000: a mode's gauge is its timer"
+    assert m.available("p1", vals, 60) and not m.available("p2", vals, 60), "kof2000: moves in Counter Mode only"
+    vals.update(_pow=0x60, _p1_act=0, _pow_p2=0x5F, _p2_act=0)    # two thirds left: no stock gone, no move told
+    m.update(vals, {}, 6.0, "k", g, both)
+    assert s1.gmode and s1.result is None and m.gauge(vals, "") == (0x60, 0), "kof2000: the timer is no stock spent"
+    s1.abc_t = 6.1                                                # three buttons down, then the game's flag
+    vals.update(_pow=0x5E, _dm=3, _p1_act=248)
+    m.update(vals, {}, 6.2, "k", g, both)
+    r = s1.result
+    assert r is not None and r[2] == "DM !" and r[1] == 0, f"kof2000: DM ! in Counter Mode, on the row the game names ({r})"
+    vals.update(_pow=0, _dm=2, _p1_act=0, _pow_p2=0)
+    m.update(vals, {}, 12.0, "k", g, both)
+    assert s1.gmode is None and s2.gmode is None and m.gauge(vals, "") == (0, 0), "kof2000: over when the gauge is empty"
+    vals.update(_pow=0x20, _p1_act=77)                            # its number without three stocks starts nothing
+    m.update(vals, {}, 13.0, "k", g, both)
+    assert s1.gmode is None, "kof2000: no mode without every stock"
     # 2001: a team of four fields one to four fighters; one stock, and one more for each striker, on a gauge that is
     # shorter with each; the game's flag alone tells a desperation move, a stock going to a striker's call too
     # / 2001 : une équipe de quatre aligne un à quatre combattants ; un stock, et un de plus par striker

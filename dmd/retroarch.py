@@ -1189,15 +1189,19 @@ class RetroArchSource:
                     f"RetroArch: the object of the game is at 0x{where:X}, {len(extra) - 1} values are read there."))
 
     def _object_check(self, s, vals):
-        """Its mark read again with its values: no longer there, the object is gone (the match is over) and what was
-        read at its place is not kept. / Sa marque relue avec ses valeurs : absente, l'objet est parti."""
+        """Its mark read again with its values: no longer there, the object is gone (the match is over), what was read
+        at its place is not kept and its values are forgotten: kept, the next team stood crossed out under an empty bar
+        until its own match (The King of Fighters 2003 on the cabinet, 13 December 2026). / Sa marque relue avec ses
+        valeurs : absente, l'objet est parti, et ses valeurs sont oubliées ; gardées, l'équipe suivante restait barrée
+        sous une barre vide jusqu'à son match."""
         spec = s.get("obj")
         if spec is None or s["obj_at"] is None:
             return
         if mark_ok(spec, vals.pop(OBJECT_MARK, None)):
             return
         for n in s["obj_names"]:
-            vals.pop(n, None)
+            if n != OBJECT_MARK:
+                vals[n] = None
         s["defs"] = {n: d for n, d in s["defs"].items() if n not in s["obj_names"]}
         s["clusters"] = make_clusters(s["defs"])
         self.log(tr(f"RetroArch : l'objet du jeu n'est plus en 0x{s['obj_at']:X}.",

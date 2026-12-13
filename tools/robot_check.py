@@ -661,8 +661,9 @@ def object_reads():
         ra.RetroArchSource._object_tick(me, s, now)
         vals = ra.read_values(me.client, lay, s["defs"], s["clusters"], batch=True)
         ra.RetroArchSource._object_check(me, s, vals)
-        out.append((s["obj_at"], vals.get("_stock"), vals.get("_stock_p2"), round(vals["_p1_hp0"]) if "_p1_hp0" in vals
-                    else None, round(vals["_p2_hp0"]) if "_p2_hp0" in vals else None, "__object" in vals))
+        hp = [None if vals.get(k) is None else round(vals[k]) for k in ("_p1_hp0", "_p2_hp0")]
+        # (the last one: the reading tells the value, None once the object is gone, so that it is forgotten)
+        out.append((s["obj_at"], vals.get("_stock"), vals.get("_stock_p2"), hp[0], hp[1], "__object" in vals, "_stock" in vals))
 
     gauge(me.client, 0x100900, "0001F958", (9, 9))          # a smaller object with the same name / un petit, même nom
     read(1.0)
@@ -680,8 +681,9 @@ def object_reads():
 
 check("The King of Fighters 2003: the object of its bars, found where the game places it and read there",
       object_reads(),
-      [(None, None, None, None, None, False), (None, None, None, None, None, False), (0x107680, 3, 2, 100, 50, False),
-       (0x107680, 1, 0, 100, 50, False), (None, None, None, None, None, False), (0x105100, 3, 3, 100, 50, False)])
+      [(None, None, None, None, None, False, False), (None, None, None, None, None, False, False),
+       (0x107680, 3, 2, 100, 50, False, True), (0x107680, 1, 0, 100, 50, False, True),
+       (None, None, None, None, None, False, True), (0x105100, 3, 3, 100, 50, False, True)])
 
 TOP.cleanup()
 if FAILS:

@@ -249,6 +249,7 @@ class FightFX:
         self.out_time = False                      # there, a match won on time: no team is out / gagné au temps
         self.team_hp = {}                          # there, the life of the whole team / la vie de toute l'équipe
         self.swap_t = {}                           # and when its fighter in the ring last changed / dernier relais
+        self.ko_seen = {"p1": None, "p2": None}    # there, the fighters of each team whose K.O. was told / K.O. dits
         self.next_wait = {"p1": None, "p2": None}  # the next fighter counted before the K.O.: its band waits / le suivant attend
         self.hold = {"p1": None, "p2": None}       # (name, beaten) shown until the band of the next one / montrés jusque-là
         self.humans = {"p1": True, "p2": False}    # who plays, the other side is the computer / qui joue
@@ -557,8 +558,13 @@ class FightFX:
                     # the name read from the fighter on screen changes only as the next round begins, seconds after the
                     # count (KOF 2002, the capture, 1.33 test 10): a count gone up since the name was last set counts
                     # too / le nom lu sur le combattant à l'écran ne change qu'au round suivant : un compte monté depuis
-                    if old and name != old and lr is not None and ((prev is not None and lr == prev + 1)
-                                                                   or (named is not None and lr > named)):
+                    if self.tag_team and self._team_out(side):
+                        pass                                                  # a match fought in one go, this team out:
+                        # the name that comes is the next team's, no fighter jumps in (Billy announced before the next
+                        # match, The King of Fighters 2003 of 13 December 2026) / cette équipe éliminée : le nom qui
+                        # vient est celui de l'équipe suivante, personne n'entre en scène
+                    elif old and name != old and lr is not None and ((prev is not None and lr == prev + 1)
+                                                                     or (named is not None and lr > named)):
                         self.next_name[side] = name
                         late = not (prev is not None and lr == prev + 1)      # the name came late, with the round
                         if self.hold[side] is None and not late:
@@ -582,6 +588,8 @@ class FightFX:
                         # avant que son combattant entre : une lecture entre les deux en avait un autre
                         self.next_name[side] = name
                 elif (old and name != old and now - self.stage_t > 2.5   # pas au changement de stage (nouvelle équipe)
+                      and not self.tag_team                              # nor in a match fought in one go, where a name
+                      # changes at each swap and with the next team / ni dans un match d'une traite (relais, équipe suivante)
                       and not (self.lost_with and name == self._first(vals, game, side))):   # nor the first of a team
                     self.next_t[side] = now
                     self.next_name[side] = name
@@ -590,6 +598,8 @@ class FightFX:
                     self.swap_t[side] = now
                 self.chars[side] = name
             self.lost_raw[side] = lr
+            if self.tag_team and lr is not None and (self.ko_seen[side] is None or lr < self.ko_seen[side]):
+                self.ko_seen[side] = lr                               # as first read, or a new match / un nouveau match
             self.team_n[side] = self.team_size(vals, side)
         h1, h2 = _n(vals.get("health")), _n(vals.get("health_p2"))
         self.health = {"p1": h1, "p2": h2}
@@ -632,9 +642,21 @@ class FightFX:
                       and not (self.tag_team and now - self.ko_t < TAG_NEXT)):          # round (sans l'état du combat)
                     self._fight(now)                                  # (not the next fighter of a match fought in one
                     # go, who jumps in after the K.O.) / (pas le suivant d'un match joué d'une traite)
+        if self.tag_team:
+            # a match fought in one go that tells which fighters are beaten: the K.O. is the game's, not a bar read
+            # empty. The King of Fighters 2003 draws a bar pixel by pixel, and a fighter with less than a pixel of life
+            # fights on (K' for 8.4 s under an empty bar, the cabinet game of 13 December 2026: K.O., WIN and VICTOIRE
+            # came that much too early) / le K.O. est celui du jeu, pas une barre lue vide : un combattant à qui il
+            # reste moins d'un pixel de vie se bat encore
+            for side in ("p1", "p2"):
+                if self._newly_out(side):
+                    self._ko(side, now)
         if (h1 is not None and h2 is not None and self.prev.get("p1") is None and h1 >= 100 and h2 >= 100 and (t is None or t >= 50)
-                and not self.fs_known):
+                and not self.fs_known and now - (self.round_t0 or -99.0) > 3.0):
             self._fight(now)                                          # début de round vu en arrivant (ou barres qui apparaissent)
+            # (not the bars of a round its timer just called: those of The King of Fighters 2003 are found in the
+            # memory up to a second later, and ROUND 1 started twice, the cabinet game of 13 December 2026) / pas les
+            # barres d'un round que son chrono vient d'annoncer : ROUND 1 partait deux fois
         # TIME UP only when the timer counted down to 0, a second after another: at the start of a round King of Fighters
         # puts it back to 0 before its 60 or 90 seconds (1.31) / seulement quand le chrono a décompté jusqu'à 0 ;
         # au début d'un round, King of Fighters le remet à 0 avant ses 60 ou 90 secondes
@@ -728,7 +750,7 @@ class FightFX:
             self.hd.log(tr(f"Combat, le chrono démarre à {self.run_t - self.round_t0:.2f} s du début du round",
                            f"Fight, the timer starts at {self.run_t - self.round_t0:.2f} s from the round's start"))
         if (t is not None and self.prev_time is not None and t <= 0 < self.prev_time <= 2 and counting and now - self.ko_t > 2.0
-                and (h1 or 0) > 0 and (h2 or 0) > 0):
+                and (self._by_state("p1") or (h1 or 0) > 0) and (self._by_state("p2") or (h2 or 0) > 0)):
             self.banner = ("TIME UP", GOLD, now, 1.6)                 # chrono à zéro sans K.O.
             self.timeup_t = now
             self.timeup_win = None                                    # judged a moment later / jugé un instant après
@@ -773,8 +795,8 @@ class FightFX:
                 self._round_over(None, now, 1.7)
         self.prev_time = t
         for side, h in (("p1", h1), ("p2", h2)):
-            if h is not None and h <= 0:
-                self.zero_t.setdefault(side, now)
+            if h is not None and h <= 0 and not (self._by_state(side) and not self._team_out(side)):
+                self.zero_t.setdefault(side, now)                     # (a bar read empty is not a fighter down there)
             else:
                 self.zero_t.pop(side, None)
         self._rounds(vals, now)
@@ -997,61 +1019,83 @@ class FightFX:
             if old_t is not None:
                 old_t.dead = True
             self.combo_txt[attacker] = fx.text(f"{c[0]} HITS", ax + aw * 0.5, S(132), GOLD, 58 + min(20, c[0] * 3), life=1.1, rise=15)
-        if new <= 0:
-            self.ko_t = now
-            if self.fight_wait is not None or self.fight_t > now:     # a K.O. before the round's FIGHT ! came: it no
-                self.fight_wait = None                                # longer comes (it showed after the K.O., or with
-                self.fight_t = -99.0                                  # the next round in place of its ROUND n, 1.39)
-            self._light("ko")                                         # K.O. avant le FIGHT ! du round : il ne vient plus
-            self.dm.ko(now)
-            fx.explosion(x + w / 2, ey, 1.25, layer_back=False)
-            fx.flash((255, 220, 200), 0.25, 0.25)
-            fx.shake(14, 0.6)
-            self.bd.excite(2.5)
-            other = self.health.get(attacker)
-            if other is not None and other <= 0:
-                self.banner = ("DOUBLE K.O.", RED, now + 0.5, 1.6)
-                self.ko_until = now + 2.2
-                self._round_over(None, now, 2.2)
-            else:
-                perfect = other is not None and other >= 99
-                if self.tag_team and not self._team_out(victim):
-                    # one fight for the whole match: the next fighter of the team jumps in and the fight goes on, K.O.
-                    # and nothing after it / le suivant de l'équipe entre et le combat continue : K.O., et rien après
-                    self.ko_side = (victim, now)
-                    self.ko_until = now + 1.6
-                    self.win = None
-                    if self.next_wait.get(victim) is not None or self.next_t[victim] > now - 0.1:
-                        # the one who falls had jumped in a moment ago, its band not shown yet: it no longer comes (Kim,
-                        # beaten 1.4 s after Robert) / celui qui tombe venait d'entrer, son bandeau pas encore montré
-                        self.next_wait[victim], self.next_t[victim], self.hold[victim] = None, -99.0, None
-                    return
-                if self.tag_team:                                        # its last one: a team that lost no life
-                    perfect = (self.team_hp.get(attacker) or 0) >= 299  # son dernier : PERFECT pour une équipe intacte
-                # K.O. in big red letters on the loser's side, then WIN on the winner's (1.31), PERFECT after them;
-                # the next fighter waits until they are over / K.O. en grosses lettres rouges du côté du perdant, puis WIN
-                # du côté du gagnant, PERFECT après ; le combattant suivant attend qu'ils soient finis
+        if new <= 0 and (not self._by_state(victim) or self._newly_out(victim)):
+            self._ko(victim, now)
+
+    def _by_state(self, side):
+        """A match fought in one go whose game tells which fighters are beaten: a K.O. is told by it, a bar read empty
+        is not one. / Un match joué d'une traite dont le jeu dit quels combattants sont battus : c'est lui qui dit le K.O."""
+        return self.tag_team and self.lost_raw.get(side) is not None
+
+    def _newly_out(self, side):
+        """There, one more fighter of this team beaten, whose K.O. was not told yet (told once). / Un battu de plus."""
+        raw, seen = self.lost_raw.get(side), self.ko_seen.get(side)
+        if not self.tag_team or raw is None or seen is None or raw <= seen:
+            return False
+        self.ko_seen[side] = raw
+        return True
+
+    def _ko(self, victim, now):
+        """The K.O. of a fighter: its letters, the WIN, and the team out after its last one. / Le K.O. d'un combattant."""
+        fx = self.fx
+        g = self.geom()
+        x, y, w, h = g[victim]
+        ey = y + h / 2
+        attacker = "p2" if victim == "p1" else "p1"
+        self.ko_t = now
+        if self.fight_wait is not None or self.fight_t > now:     # a K.O. before the round's FIGHT ! came: it no
+            self.fight_wait = None                                # longer comes (it showed after the K.O., or with
+            self.fight_t = -99.0                                  # the next round in place of its ROUND n, 1.39)
+        self._light("ko")                                         # K.O. avant le FIGHT ! du round : il ne vient plus
+        self.dm.ko(now)
+        fx.explosion(x + w / 2, ey, 1.25, layer_back=False)
+        fx.flash((255, 220, 200), 0.25, 0.25)
+        fx.shake(14, 0.6)
+        self.bd.excite(2.5)
+        other = self.health.get(attacker)
+        if other is not None and other <= 0 and not self._by_state(attacker):
+            self.banner = ("DOUBLE K.O.", RED, now + 0.5, 1.6)
+            self.ko_until = now + 2.2
+            self._round_over(None, now, 2.2)
+        else:
+            perfect = other is not None and other >= 99
+            if self.tag_team and not self._team_out(victim):
+                # one fight for the whole match: the next fighter of the team jumps in and the fight goes on, K.O.
+                # and nothing after it / le suivant de l'équipe entre et le combat continue : K.O., et rien après
                 self.ko_side = (victim, now)
-                self.ko_until = now + (4.4 if perfect else 2.7)
-                self.win = [attacker, now + 0.6, perfect, False]
-                if self.next_wait.get(victim) is not None and not self.next_round.get(victim):   # its next fighter counted
-                    self.next_wait[victim] = now                         # just before / son suivant, compté juste avant
-                idx = self.lost_go.get(victim)
-                raw = self.lost_raw.get(victim)                          # counted just before: its third / son troisième
-                last = self.team_n[victim] - 1
-                if self.tag_team or (((idx is not None and idx >= last) or (raw is not None and raw > last))
-                                     and (self.round_v is None or self.round_v >= last)):
-                    self._match_won(attacker, victim, now, 4.4 if perfect else 2.7)   # its last fighter: the team is
-                    # out, after the WIN and the PERFECT / son dernier combattant : l'équipe est éliminée, après le WIN
-                self._round_over(attacker, now, 4.4 if perfect else 2.7)
+                self.ko_until = now + 1.6
+                self.win = None
+                if self.next_wait.get(victim) is not None or self.next_t[victim] > now - 0.1:
+                    # the one who falls had jumped in a moment ago, its band not shown yet: it no longer comes (Kim,
+                    # beaten 1.4 s after Robert) / celui qui tombe venait d'entrer, son bandeau pas encore montré
+                    self.next_wait[victim], self.next_t[victim], self.hold[victim] = None, -99.0, None
+                return
+            if self.tag_team:                                        # its last one: a team that lost no life
+                perfect = (self.team_hp.get(attacker) or 0) >= 299  # son dernier : PERFECT pour une équipe intacte
+            # K.O. in big red letters on the loser's side, then WIN on the winner's (1.31), PERFECT after them;
+            # the next fighter waits until they are over / K.O. en grosses lettres rouges du côté du perdant, puis WIN
+            # du côté du gagnant, PERFECT après ; le combattant suivant attend qu'ils soient finis
+            self.ko_side = (victim, now)
+            self.ko_until = now + (4.4 if perfect else 2.7)
+            self.win = [attacker, now + 0.6, perfect, False]
+            if self.next_wait.get(victim) is not None and not self.next_round.get(victim):   # its next fighter counted
+                self.next_wait[victim] = now                         # just before / son suivant, compté juste avant
+            idx = self.lost_go.get(victim)
+            raw = self.lost_raw.get(victim)                          # counted just before: its third / son troisième
+            last = self.team_n[victim] - 1
+            if self.tag_team or (((idx is not None and idx >= last) or (raw is not None and raw > last))
+                                 and (self.round_v is None or self.round_v >= last)):
+                self._match_won(attacker, victim, now, 4.4 if perfect else 2.7)   # its last fighter: the team is
+                # out, after the WIN and the PERFECT / son dernier combattant : l'équipe est éliminée, après le WIN
+            self._round_over(attacker, now, 4.4 if perfect else 2.7)
 
     def _team_out(self, side):
         """A match fought in one go: every fighter of this team is beaten. / Tous les combattants de l'équipe sont battus."""
-        th = self.team_hp.get(side)
-        if th is not None:
-            return th <= 0
         raw = self.lost_raw.get(side)
-        return raw is not None and raw > self.team_n[side] - 1
+        if raw is not None:                                           # the game's own count first: a team whose bars
+            return raw > self.team_n[side] - 1                        # all read empty can still have a fighter up
+        th = self.team_hp.get(side)                                   # / le compte du jeu d'abord
+        return th is not None and th <= 0
 
     def _log_screens(self, vals, fs, sel):
         """The screen of the game, its timer set again and the state of the fight outside the fights, in the log: to find

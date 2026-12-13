@@ -436,7 +436,7 @@
   "DAIMON": [{"name": "JIGOKU OTOSHI", "cmd": "6321463214", "btn": "P"}, {"name": "ARASHI NO YAMA", "cmd": "4123641236", "btn": "K"}],
   "TERRY": [{"name": "POWER GEYSER", "cmd": "21416", "btn": "P"}, {"name": "H.A. GEYSER", "cmd": "236236", "btn": "K"}],
   "ANDY": [{"name": "CHO REPPA DAN", "cmd": "2141236", "btn": "K"}, {"name": "HISHO RYUSEI", "cmd": "236236", "btn": "P"}],
-  "JOE": [{"name": "SCREW UPPER", "cmd": "236236", "btn": "P"}, {"name": "TIGER KAKATO", "cmd": "2363214", "btn": "P"}],
+  "JOE": [{"name": "SCREW UPPER", "cmd": "236236", "btn": "P"}, {"name": "TIGER KAKATO", "cmd": "2363214", "btn": "P", "act": [194]}],
   "RYO": [{"name": "RYUKO RANBU", "cmd": "2363214", "btn": "P"}, {"name": "HAOH SHOKOKEN", "cmd": "641236", "btn": "P"}, {"name": "TENCHI HAOHKEN", "cmd": "236236", "btn": "P"}],
   "ROBERT": [{"name": "RYUKO RANBU", "cmd": "2363214", "btn": "P", "act": [176]}, {"name": "HAOH SHOKOKEN", "cmd": "641236", "btn": "P"}, {"name": "MUEI SHIPPUU", "cmd": "236236", "btn": "K"}],
   "YURI": [{"name": "HIEN HOUOKYAKU", "cmd": "2363214", "btn": "K"}, {"name": "HAOH SHOKOKEN", "cmd": "641236", "btn": "P"}, {"name": "HIEN REKKOU", "cmd": "236236", "btn": "P"}],
@@ -458,7 +458,7 @@
   "YAMAZAKI": [{"name": "GUILLOTINE", "cmd": "236236", "btn": "P"}, {"name": "DRILL", "cmd": "6321463214", "btn": "P"}],
   "MARY": [{"name": "M. TYPHOON", "cmd": "6321463214", "btn": "K"}, {"name": "M. SPLASH ROSE", "cmd": "2363214", "btn": "P"}, {"name": "DYNAMITE SWING", "cmd": "236236", "btn": "K"}],
   "BILLY": [{"name": "KAEN SENPUKON", "cmd": "2363214", "btn": "P"}, {"name": "DAI SENPUU", "cmd": "236236", "btn": "P"}],
-  "IORI": [{"name": "YA OTOME", "cmd": "2363214", "btn": "P"}, {"name": "YA SAKAZUKI", "cmd": "2141236", "btn": "P"}],
+  "IORI": [{"name": "YA OTOME", "cmd": "2363214", "btn": "P", "act": [160]}, {"name": "YA SAKAZUKI", "cmd": "2141236", "btn": "P"}],
   "MATURE": [{"name": "HEAVENS GATE", "cmd": "2141236", "btn": "K"}, {"name": "NOCTURNAL", "cmd": "236236", "btn": "P"}],
   "VICE": [{"name": "NEGATIVE GAIN", "cmd": "6321463214", "btn": "K"}, {"name": "WITHERING", "cmd": "236236", "btn": "P"}],
   "HEIDERN": [{"name": "FINAL BRINGER", "cmd": "236236", "btn": "P"}, {"name": "HEIDERN END", "cmd": "2141236", "btn": "K"}],
@@ -496,7 +496,7 @@
   ],
   "note": "HD screen theme for each backdrop value (index = value), and the place shown under ROUND 1 (the backdrops of the cheat database), see the wiki, HD Marquee page; the nine stages of the game drawn from the pictures, each changing with the rounds as in the game (1.32 test 9)",
   "pow_lost": 32,
-  "pow_note": "the gauge of Extra is shorter for each teammate beaten (\"pow_lost\"): full at 0xA0 for the first fighter and at 0x80 for the second, where MAXIMUM and its timer started in a game on the cabinet of 12 December 2026 (memory recording and 58 screenshots); 0x60 for the third by the series, not seen. MAXIMUM is also told by its timer starting, and the bar then shows that timer, as the game does"
+  "pow_note": "the gauge of Extra is shorter for each teammate beaten (\"pow_lost\"): full at 0xA0 for the first fighter and at 0x80 for the second, where MAXIMUM and its timer started in a game on the cabinet of 12 December 2026 (memory recording and 58 screenshots), and at 0x60 for the third, three times in a game on the cabinet of 13 December 2026. MAXIMUM is also told by its timer starting, and the bar then shows that timer, as the game does"
  },
  "specials": {
   "note": "special moves and supers of each fighter, shown under a human player's name (1.38): from the command list of MAME (command.dat 0.273, Fabricio Coroquer and AntoPISA), made by tools/command_dat.py",

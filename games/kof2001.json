@@ -417,7 +417,7 @@
   "stock_plus": "_ratio",
   "dm_by_flag": true,
   "sdm_stocks": 2,
-  "gauge_note": "a team of four fields one to four fighters, the others its strikers (\"_ratio\"). Its gauge holds one stock and one more for each striker (\"stock_max\", \"stock_plus\"), where the panel says MAX as the game writes it, and is shorter with each striker (\"pow_fulls\", for 0 to 3 strikers: 80, 60 and 40 seen in the recordings, 48 for two strikers by the series, 240 over three plus the strikers, no team of two strikers being recorded). A desperation move takes a stock and the game's flag alone tells it (\"dm_by_flag\"), a stock going to a striker's call too by the game's rules. The stronger one takes two stocks at once by the game's command list (\"sdm_stocks\", SDM ! on the panel): a team of four fighters holds one stock only, and none came out in a recording"
+  "gauge_note": "a team of four fields one to four fighters, the others its strikers (\"_ratio\"). Its gauge holds one stock and one more for each striker (\"stock_max\", \"stock_plus\"), where the panel says MAX as the game writes it, and is shorter with each striker (\"pow_fulls\", for 0 to 3 strikers: 80, 60 and 40 seen in the recordings, 48 for two strikers by the series, 240 over three plus the strikers, no team of two strikers being recorded). A desperation move takes a stock and the game's flag alone tells it (\"dm_by_flag\"), a stock going to a striker's call too (B+C, the game's number 79 for what the fighter does then: one call by each player in a game on the cabinet of 13 December 2026, three fighters and a striker). The stronger one takes two stocks at once by the game's command list (\"sdm_stocks\", SDM ! on the panel): a team of four fighters holds one stock only, and none came out in a recording (in that game Robert's, asked with two stocks and the strong punch 19 ms before the weak one, took one stock)"
  },
  "demo": {
   "health": 100,
@@ -861,7 +861,7 @@
   "note": "names of the buttons on the HD screen, as in The King of Fighters '98"
  },
  "moves": {
-  "note": "the desperation moves of each fighter, shown under the name and brought forward when one can come out (a stock): numpad notation for a fighter facing right, a letter for a button, A/C either of the two, \"hold\" the steps to keep held; the supers of \"specials\" above, from the command list of MAME (command.dat 0.273). \"act\" the number the game gives the move as it starts (\"_p1_act\"), where a recording taught it: the move told is then the game's, whatever the stick read. Robert's Ryuuko Ranbu (0xB0) and Haoh Shoukou Ken (0xA8) and Ramon's El Diablo Amarillo (0xC1) came out with these commands in a game on the cabinet of 12 December 2026 (memory recording and 124 screenshots); the others are not checked in the game",
+  "note": "the desperation moves of each fighter, shown under the name and brought forward when one can come out (a stock): numpad notation for a fighter facing right, a letter for a button, A/C either of the two, \"hold\" the steps to keep held; the supers of \"specials\" above, from the command list of MAME (command.dat 0.273). \"act\" the number the game gives the move as it starts (\"_p1_act\"), where a recording taught it: the move told is then the game's, whatever the stick read. Robert's Ryuuko Ranbu (0xB0) and Haoh Shoukou Ken (0xA8) and Ramon's El Diablo Amarillo (0xC1) came out with these commands in a game on the cabinet of 12 December 2026 (memory recording and 124 screenshots), and with the strong punch the game gives the next number (0xB1 and 0xA9, a game on the cabinet of 13 December 2026); the others are not checked in the game",
   "ANDY": [
    {"name": "CHOU REPPA DAN", "cmd": "21416", "btn": "B/D"},
    {"name": "ZAN'EI RYUUSEI KEN", "cmd": "2141236", "btn": "A/C"}
@@ -997,8 +997,8 @@
    {"name": "TIGER SPIN", "cmd": "6321463214", "btn": "A/C"}
   ],
   "ROBERT": [
-   {"name": "RYUUKO RANBU", "cmd": "2363214", "btn": "A/C", "act": [176]},
-   {"name": "HAOH SHOUKOU KEN", "cmd": "641236", "btn": "A/C", "act": [168]},
+   {"name": "RYUUKO RANBU", "cmd": "2363214", "btn": "A/C", "act": [176, 177]},
+   {"name": "HAOH SHOUKOU KEN", "cmd": "641236", "btn": "A/C", "act": [168, 169]},
    {"name": "HAIGA RYUU", "cmd": "236236", "btn": "A/C"}
   ],
   "RYO": [
