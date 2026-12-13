@@ -424,7 +424,20 @@
   "health_p2": 100,
   "time": 60,
   "p1_mode": 1,
-  "p2_mode": 0
+  "p2_mode": 0,
+  "_p1_cur": 0,
+  "_p1_seq0": 0,
+  "_p1_seq1": 1,
+  "_p1_seq2": 2,
+  "_p1_seq3": 3,
+  "_p2_cur": 4,
+  "_p2_seq0": 4,
+  "_p2_seq1": 5,
+  "_p2_seq2": 6,
+  "_p2_seq3": 7,
+  "_ratio": 0,
+  "_ratio_p2": 0,
+  "_stock": 1
  },
  "specials": {
   "note": "special moves and supers of each fighter, shown under a human player's name (1.38): from the command list of MAME (command.dat 0.273, Fabricio Coroquer and AntoPISA), made by tools/command_dat.py",

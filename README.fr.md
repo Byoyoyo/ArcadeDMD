@@ -20,7 +20,7 @@ Score, vies, crédits et événements des jeux MAME et RetroArch en direct sur l
 - Scènes prêtes pour Metal Slug 1 à 5 et X, les 57 jeux de combat Neo Geo, quatre-vingt-dix-sept jeux Neo Geo faits un par un et tous les autres jeux Neo Geo selon leur genre, tous les jeux Capcom CPS1, CPS2 et CPS3 (34 jeux de combat et cinquante jeux faits un par un, de Final Fight à 1944), tous les jeux Cave (37 jeux, DoDonPachi, Dai-Ou-Jou, Ketsui, Espgaluda, Mushihime-sama, Deathsmiles, Akai Katana...), After Burner II, Sonic 1 et 2.
 - Scènes HD avec des décors animés qui suivent la mission du jeu, et un effet pour chaque événement (coups, combos, K.O., armes, bombes, pièces...). Les combats sont dessinés sur fond noir, où les noms, les jauges et les coups se lisent de loin, et une case de la fenêtre remet les décors qui suivent ceux du jeu.
 - Le logo du jeu au lancement (ton Clear Logo LaunchBox, ou le logo téléchargé par le scraper de RetroBat). Quand personne ne joue, les jeux de combat attendent une pièce. Mets-en une, elle tombe dans la fente, les crédits roulent, puis PRESS START.
-- Dans les jeux de combat Neo Geo, les coups spéciaux de chaque combattant s'affichent sous son nom et s'allument quand ils sont faits au stick, et FIGHT ! arrive avec l'annonce du jeu. Dans The King of Fighters '97, '98 et 2002 le panneau sous le nom d'un joueur liste tous les coups de son combattant, et ses coups désespérés passent devant quand l'un d'eux peut sortir.
+- Dans les jeux de combat Neo Geo, les coups spéciaux de chaque combattant s'affichent sous son nom et s'allument quand ils sont faits au stick, et FIGHT ! arrive avec l'annonce du jeu. Dans The King of Fighters '94 à 2003 le panneau sous le nom d'un joueur liste tous les coups de son combattant, avec la jauge de chaque jeu, et ses coups désespérés passent devant quand l'un d'eux peut sortir.
 - Un succès débloqué sur RetroAchievements est annoncé en travers du marquee et sur la dalle LED, avec ses points et ce qu'il reste à débloquer dans le jeu ([Succès RetroAchievements](https://github.com/Byoyoyo/ArcadeDMD/wiki/Succ%C3%A8s-RetroAchievements)).
 - Un robot fait jouer les jeux Neo Geo tout seuls dans RetroArch et les enregistre, pour que chaque fichier de jeu soit vérifié contre une vraie partie (`robot.bat`). Les LED de la borne peuvent suivre le jeu par HyperHDR.
 - Tout est dessiné par le programme. Tes propres images peuvent remplacer certains dessins ([Tes propres images](https://github.com/Byoyoyo/ArcadeDMD/wiki/Tes-propres-images)).
@@ -38,18 +38,19 @@ ArcadeDMD tourne près de l'horloge. Un clic sur son icône ouvre sa fenêtre, a
 
 Chaque jeu a sa scène, mais ceux-ci ont été réglés sur une vraie borne, round après round, avec des vidéos, des photos, les journaux des jeux et, depuis la 1.33, une partie enregistrée en entier (les valeurs lues, la mémoire du jeu, ses captures d'écran, voir [Enregistrer une partie](https://github.com/Byoyoyo/ArcadeDMD/wiki/Enregistrer-une-partie)), jusqu'à ce que le marquee suive le jeu à l'instant près. Les jeux finalisés en 1.33, vérifiés image par image sur une partie enregistrée, sont The King of Fighters '98, les six Metal Slug Neo Geo, Windjammers et Puzzle Bobble 2.
 
-- **The King of Fighters '98.** L'écran de sélection qui montre les choix. Sous chaque joueur, tous les coups de son combattant avec leurs commandes, les flèches qui s'allument quand le stick les fait, les coups désespérés qui passent devant quand l'un d'eux peut sortir, RATÉ, DM ! et SDM !, la jauge, les stocks et le MAX comme le jeu les montre. Les combats sur fond noir, ou dans ses neuf décors dessinés d'après les lieux du jeu, qui changent avec les rounds comme dans le jeu. ROUND, FIGHT !, K.O., WIN, PERFECT, le combattant suivant qui entre en scène, l'équipe éliminée, et les matchs gagnés entre deux humains. Voir [Jeux de combat](https://github.com/Byoyoyo/ArcadeDMD/wiki/Jeux-de-combat).
+- **The King of Fighters '98.** L'écran de sélection qui montre les choix. Sous chaque joueur, tous les coups de son combattant avec leurs commandes, les flèches qui s'allument quand le stick les fait et se tournent du côté où il regarde, les coups désespérés qui passent devant quand l'un d'eux peut sortir, RATÉ, DM ! et SDM !, la jauge, les stocks et le MAX comme le jeu les montre. Les touches pressées défilent sur une ligne sous le nom, et un joueur seul a son stick et ses boutons au milieu. Les combats sur fond noir, ou dans ses neuf décors dessinés d'après les lieux du jeu, qui changent avec les rounds comme dans le jeu. ROUND, FIGHT !, K.O., WIN, PERFECT, le combattant suivant qui entre en scène, l'équipe éliminée, et les matchs gagnés entre deux humains. Voir [Jeux de combat](https://github.com/Byoyoyo/ArcadeDMD/wiki/Jeux-de-combat).
 - **Metal Slug 1 à 5 et X.** Les six, chacun réglé sur une partie enregistrée en entier (1.33). Le soldat choisi (Marco, Tarma, Eri, Fio...) à côté de J1 / J2, son arme et ses munitions, le laser en rayon tenu, les bombes et la grenade qui explose quand celle du jeu explose, les véhicules de chaque joueur (le char, le chameau, le Slugnoid, le Slug Flyer, le Slug Mariner, le Slug Gunner...) avec leur énergie et leurs obus, les vies comme le jeu les écrit, les prisonniers libérés, la vie de tous les ennemis à l'écran, le boss de la mission 1 de chaque jeu avec WARNING, son nom et sa barre de vie (Tetsuyuki, The Keesi II, Iron Nokana MKII, Huge Hermit, Brave Guerrier, Metal Rear), BOSS DÉTRUIT et MISSION COMPLETE au moment du jeu, la fin d'une mission racontée en deux écrans (le score minute par minute, puis le bilan et son rang), les décors de chaque mission, les crédits avec la pièce qui tombe. Les boss des missions suivantes sont reconnus à leur vie et nommés d'après la liste du jeu, à confirmer en jouant.
 - **Windjammers.** Le terrain du jeu en carte vivante, le disque et les deux joueurs là où le jeu les met, lus à chaque image, les lobs, un super qui se charge dans un anneau de flammes puis SUPER ! avec le nom du tir, les buts qui poussent toute l'image dans le mur, les sets et le match, les joueurs nommés comme dans le jeu, les pièces comptées même appuyées très vite.
 - **Puzzle Bobble et Puzzle Bobble 2.** Les deux scores, la bulle du lanceur et la suivante à leurs couleurs, la flèche qui tourne comme celle du jeu, chaque bulle tirée qui part dans sa direction, le round, les matchs VS et les manches gagnées.
 - **DoDonPachi.** Le score avec les continues, le compteur de hits, le vaisseau et son type, six stages dessinés d'après les cartes du jeu, et le boss de chaque stage avec sa vie lue dans le jeu, qui tombe quand elle est à zéro.
+- **The King of Fighters '94 à 2003.** Les neuf autres jeux ont été appris sur des parties enregistrées en entier, chacun avec ses propres règles. La jauge POW, MAXIMUM et la vie rouge de '94 à '96, les stocks et les strikers de '99 et 2000, Counter Mode et Armor Mode dans 2000, les équipes de un à quatre combattants de 2001, le MAX de 2002, les relais et le Leader Super de 2003. Un coup désespéré est annoncé quand le jeu lui-même dit qu'il est sorti.
 - **Appris sur une borne aussi.** Twinkle Star Sprites (sa propre scène, les cœurs et les chaînes), The King of Fighters 2002 et Fatal Fury (leurs écrans de sélection, leurs rounds et leurs équipes lus sur des parties enregistrées), Marvel vs. Capcom, X-Men vs. Street Fighter, Marvel Super Heroes vs. Street Fighter, X-Men: Children of the Atom et Hyper Street Fighter II (scores, crédits, la jauge POWER, les équipiers), Strikers 1945 Plus, Giga Wing et Mercs (scores, chrono, SUPER SHOT).
 
 Les autres jeux lisent les adresses des bases de codes de triche et de RetroAchievements, qui restent à confirmer en jeu. [PROGRESS.md](PROGRESS.md) dit où en est chacun.
 
 ## Les jeux en images
 
-Les 155 jeux Neo Geo ci-dessous, chacun sur le marquee HD et, dessous, sur la dalle LED 128 x 32. Les deux sont dessinés par ArcadeDMD lui-même. Les jeux de combat et les Metal Slug sont montrés comme la version 1.41 les dessine, les autres avec les fichiers de jeux de la version 1.39. Chaque famille peut se replier.
+Les 155 jeux Neo Geo ci-dessous, chacun sur le marquee HD et, dessous, sur la dalle LED 128 x 32. Les deux sont dessinés par ArcadeDMD lui-même. Les jeux de combat et les Metal Slug sont montrés comme la version 1.41 les dessine, les dix King of Fighters comme la version 1.42, chacun avec dessous un film d'une partie enregistrée sur une borne, les autres avec les fichiers de jeux de la version 1.39. Chaque famille peut se replier.
 
 <details open>
 <summary><b>Jeux de combat Neo Geo</b> (54)</summary>
@@ -198,45 +199,65 @@ Les 155 jeux Neo Geo ci-dessous, chacun sur le marquee HD et, dessous, sur la da
 
 ![SNK vs. Capcom, le marquee HD et la dalle LED](wiki/images/games/svc.jpg)
 
-**The King of Fighters '94** (`kof94`). Barres de vie, chrono, 26 combattants nommés, leurs coups sous le nom, coups reconnus au stick, 9 lieux, jauge.
+**The King of Fighters '94** (`kof94`). Barres de vie, chrono, 26 combattants nommés, tous les coups sous le nom, la jauge POW avec MAXIMUM et la vie rouge, coups reconnus au stick, 9 lieux.
 
 ![The King of Fighters '94, le marquee HD et la dalle LED](wiki/images/games/kof94.jpg)
 
-**The King of Fighters '95** (`kof95`). Barres de vie, chrono, 26 combattants nommés, leurs coups sous le nom, coups reconnus au stick, 9 lieux, jauge.
+![The King of Fighters '94, un coup désespéré avec la vie rouge, d'après une partie enregistrée sur une borne](wiki/images/kof94_desperation_move.gif)
+
+**The King of Fighters '95** (`kof95`). Barres de vie, chrono, 26 combattants nommés, tous les coups sous le nom, la jauge POW avec MAXIMUM et la vie rouge, coups reconnus au stick, 9 lieux.
 
 ![The King of Fighters '95, le marquee HD et la dalle LED](wiki/images/games/kof95.jpg)
 
-**The King of Fighters '96** (`kof96`). Barres de vie, chrono, 29 combattants nommés, leurs coups sous le nom, coups reconnus au stick, 9 lieux, jauge.
+![The King of Fighters '95, un coup désespéré avec la vie rouge, puis le K.O.](wiki/images/kof95_desperation_move.gif)
+
+**The King of Fighters '96** (`kof96`). Barres de vie, chrono, 29 combattants nommés, tous les coups sous le nom, la jauge POW avec MAXIMUM et la vie rouge, DM ! et SDM !, coups reconnus au stick, 9 lieux.
 
 ![The King of Fighters '96, le marquee HD et la dalle LED](wiki/images/games/kof96.jpg)
 
-**The King of Fighters '97** (`kof97`). Barres de vie, chrono, 32 combattants nommés, coups désespérés sous la jauge, coups reconnus au stick, 6 lieux.
+![The King of Fighters '96, SDM ! avec MAXIMUM et la vie rouge ensemble](wiki/images/kof96_super_desperation_move.gif)
+
+**The King of Fighters '97** (`kof97`). Barres de vie, chrono, 32 combattants nommés, tous les coups sous le nom, les stocks et la jauge Extra, coups reconnus au stick, 6 lieux.
 
 ![The King of Fighters '97, le marquee HD et la dalle LED](wiki/images/games/kof97.jpg)
 
-**The King of Fighters '98** (`kof98`). Barres de vie, chrono, 38 combattants nommés, coups désespérés sous la jauge, coups reconnus au stick, 9 lieux.
+![The King of Fighters '97, le HOUOU KYAKU du deuxième joueur dans le MAX de l'Extra](wiki/images/kof97_player2_dm.gif)
+
+**The King of Fighters '98** (`kof98`). Barres de vie, chrono, 38 combattants nommés, tous les coups sous le nom, les stocks et la jauge Extra, coups reconnus au stick, 9 lieux.
 
 ![The King of Fighters '98, le marquee HD et la dalle LED](wiki/images/games/kof98.jpg)
 
-**The King of Fighters '99** (`kof99`). Barres de vie, chrono, 34 combattants nommés, leurs coups sous le nom, coups reconnus au stick, 6 lieux.
+![The King of Fighters '98, ROUND 1 et FIGHT !](wiki/images/kof98_round_start.gif)
+
+**The King of Fighters '99** (`kof99`). Barres de vie, chrono, 34 combattants nommés, tous les coups sous le nom, les stocks et les strikers restants, coups reconnus au stick, 6 lieux.
 
 ![The King of Fighters '99, le marquee HD et la dalle LED](wiki/images/games/kof99.jpg)
 
-**The King of Fighters 2000** (`kof2000`). Barres de vie, chrono, 36 combattants nommés, leurs coups sous le nom, coups reconnus au stick, 9 lieux.
+![The King of Fighters '99, un stock et la vie rouge, le coup désespéré plus fort](wiki/images/kof99_super_desperation_move.gif)
+
+**The King of Fighters 2000** (`kof2000`). Barres de vie, chrono, 36 combattants nommés, tous les coups sous le nom, les stocks, les strikers restants, Counter Mode et Armor Mode, coups reconnus au stick, 9 lieux.
 
 ![The King of Fighters 2000, le marquee HD et la dalle LED](wiki/images/games/kof2000.jpg)
 
-**The King of Fighters 2001** (`kof2001`). Barres de vie, chrono, 42 combattants nommés, leurs coups sous le nom, coups reconnus au stick, 6 lieux.
+![The King of Fighters 2000, le Counter Mode et un coup désespéré pendant qu'il dure](wiki/images/kof2000_counter_mode.gif)
+
+**The King of Fighters 2001** (`kof2001`). Barres de vie, chrono, 42 combattants nommés, tous les coups sous le nom, des équipes de un à quatre combattants, un stock par striker, coups reconnus au stick, 6 lieux.
 
 ![The King of Fighters 2001, le marquee HD et la dalle LED](wiki/images/games/kof2001.jpg)
 
-**The King of Fighters 2002** (`kof2002`). Barres de vie, chrono, 41 combattants nommés, coups désespérés sous la jauge, coups reconnus au stick, 7 lieux, jauge.
+![The King of Fighters 2001, le quatrième combattant d'une équipe battu et le match gagné](wiki/images/kof2001_four_fighters.gif)
+
+**The King of Fighters 2002** (`kof2002`). Barres de vie, chrono, 41 combattants nommés, tous les coups sous le nom, les stocks et le MAX, coups reconnus au stick, 7 lieux.
 
 ![The King of Fighters 2002, le marquee HD et la dalle LED](wiki/images/games/kof2002.jpg)
 
-**The King of Fighters 2003** (`kof2003`). Chrono, 37 combattants nommés, leurs coups sous le nom, coups reconnus au stick.
+![The King of Fighters 2002, un coup désespéré, le K.O. et PERFECT !](wiki/images/kof2002_desperation_move.gif)
+
+**The King of Fighters 2003** (`kof2003`). Barres de vie avec RetroArch, chrono, 37 combattants nommés, tous les coups sous le nom, les stocks, les relais et le Leader Super, coups reconnus au stick.
 
 ![The King of Fighters 2003, le marquee HD et la dalle LED](wiki/images/games/kof2003.jpg)
+
+![The King of Fighters 2003, le Leader Super du chef d'une équipe](wiki/images/kof2003_leader_super.gif)
 
 **The Last Blade** (`lastblad`). Barres de vie, chrono, 15 combattants nommés, leurs coups sous le nom, coups reconnus au stick, 9 lieux.
 

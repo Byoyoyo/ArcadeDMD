@@ -1,4 +1,4 @@
-Les 155 jeux Neo Geo sur le marquee HD et, dessous, sur la dalle LED 128 x 32. Les deux sont dessinés par ArcadeDMD lui-même. Les jeux de combat et les Metal Slug sont montrés comme la version 1.41 les dessine, à partir de leur démo (`tools/wiki_images.py`), les autres à partir d'une partie enregistrée avec les fichiers de jeux de la version 1.39. Ce que montre chaque jeu est dans [[Jeux de combat]], [[Les Metal Slug]] et [[Jeux Neo Geo]].
+Les 155 jeux Neo Geo sur le marquee HD et, dessous, sur la dalle LED 128 x 32. Les deux sont dessinés par ArcadeDMD lui-même. Les jeux de combat et les Metal Slug sont montrés comme la version 1.41 les dessine, les dix King of Fighters comme la version 1.42, chacun avec dessous un film d'une partie enregistrée sur une borne, à partir de leur démo (`tools/wiki_images.py`), les autres à partir d'une partie enregistrée avec les fichiers de jeux de la version 1.39. Ce que montre chaque jeu est dans [[Jeux de combat]], [[Les Metal Slug]] et [[Jeux Neo Geo]].
 
 ## Jeux de combat Neo Geo
 
@@ -146,45 +146,65 @@ Les 155 jeux Neo Geo sur le marquee HD et, dessous, sur la dalle LED 128 x 32. L
 
 ![SNK vs. Capcom](images/games/svc.jpg)
 
-**The King of Fighters '94** (`kof94`). Barres de vie, chrono, 26 combattants nommés, leurs coups sous le nom, coups reconnus au stick, 9 lieux, jauge.
+**The King of Fighters '94** (`kof94`). Barres de vie, chrono, 26 combattants nommés, tous les coups sous le nom, la jauge POW avec MAXIMUM et la vie rouge, coups reconnus au stick, 9 lieux.
 
 ![The King of Fighters '94](images/games/kof94.jpg)
 
-**The King of Fighters '95** (`kof95`). Barres de vie, chrono, 26 combattants nommés, leurs coups sous le nom, coups reconnus au stick, 9 lieux, jauge.
+![The King of Fighters '94, un coup désespéré avec la vie rouge, d'après une partie enregistrée sur une borne](images/kof94_desperation_move.gif)
+
+**The King of Fighters '95** (`kof95`). Barres de vie, chrono, 26 combattants nommés, tous les coups sous le nom, la jauge POW avec MAXIMUM et la vie rouge, coups reconnus au stick, 9 lieux.
 
 ![The King of Fighters '95](images/games/kof95.jpg)
 
-**The King of Fighters '96** (`kof96`). Barres de vie, chrono, 29 combattants nommés, leurs coups sous le nom, coups reconnus au stick, 9 lieux, jauge.
+![The King of Fighters '95, un coup désespéré avec la vie rouge, puis le K.O.](images/kof95_desperation_move.gif)
+
+**The King of Fighters '96** (`kof96`). Barres de vie, chrono, 29 combattants nommés, tous les coups sous le nom, la jauge POW avec MAXIMUM et la vie rouge, DM ! et SDM !, coups reconnus au stick, 9 lieux.
 
 ![The King of Fighters '96](images/games/kof96.jpg)
 
-**The King of Fighters '97** (`kof97`). Barres de vie, chrono, 32 combattants nommés, coups désespérés sous la jauge, coups reconnus au stick, 6 lieux.
+![The King of Fighters '96, SDM ! avec MAXIMUM et la vie rouge ensemble](images/kof96_super_desperation_move.gif)
+
+**The King of Fighters '97** (`kof97`). Barres de vie, chrono, 32 combattants nommés, tous les coups sous le nom, les stocks et la jauge Extra, coups reconnus au stick, 6 lieux.
 
 ![The King of Fighters '97](images/games/kof97.jpg)
 
-**The King of Fighters '98** (`kof98`). Barres de vie, chrono, 38 combattants nommés, coups désespérés sous la jauge, coups reconnus au stick, 9 lieux.
+![The King of Fighters '97, le HOUOU KYAKU du deuxième joueur dans le MAX de l'Extra](images/kof97_player2_dm.gif)
+
+**The King of Fighters '98** (`kof98`). Barres de vie, chrono, 38 combattants nommés, tous les coups sous le nom, les stocks et la jauge Extra, coups reconnus au stick, 9 lieux.
 
 ![The King of Fighters '98](images/games/kof98.jpg)
 
-**The King of Fighters '99** (`kof99`). Barres de vie, chrono, 34 combattants nommés, leurs coups sous le nom, coups reconnus au stick, 6 lieux.
+![The King of Fighters '98, ROUND 1 et FIGHT !](images/kof98_round_start.gif)
+
+**The King of Fighters '99** (`kof99`). Barres de vie, chrono, 34 combattants nommés, tous les coups sous le nom, les stocks et les strikers restants, coups reconnus au stick, 6 lieux.
 
 ![The King of Fighters '99](images/games/kof99.jpg)
 
-**The King of Fighters 2000** (`kof2000`). Barres de vie, chrono, 36 combattants nommés, leurs coups sous le nom, coups reconnus au stick, 9 lieux.
+![The King of Fighters '99, un stock et la vie rouge, le coup désespéré plus fort](images/kof99_super_desperation_move.gif)
+
+**The King of Fighters 2000** (`kof2000`). Barres de vie, chrono, 36 combattants nommés, tous les coups sous le nom, les stocks, les strikers restants, Counter Mode et Armor Mode, coups reconnus au stick, 9 lieux.
 
 ![The King of Fighters 2000](images/games/kof2000.jpg)
 
-**The King of Fighters 2001** (`kof2001`). Barres de vie, chrono, 42 combattants nommés, leurs coups sous le nom, coups reconnus au stick, 6 lieux.
+![The King of Fighters 2000, le Counter Mode et un coup désespéré pendant qu'il dure](images/kof2000_counter_mode.gif)
+
+**The King of Fighters 2001** (`kof2001`). Barres de vie, chrono, 42 combattants nommés, tous les coups sous le nom, des équipes de un à quatre combattants, un stock par striker, coups reconnus au stick, 6 lieux.
 
 ![The King of Fighters 2001](images/games/kof2001.jpg)
 
-**The King of Fighters 2002** (`kof2002`). Barres de vie, chrono, 41 combattants nommés, coups désespérés sous la jauge, coups reconnus au stick, 7 lieux, jauge.
+![The King of Fighters 2001, le quatrième combattant d'une équipe battu et le match gagné](images/kof2001_four_fighters.gif)
+
+**The King of Fighters 2002** (`kof2002`). Barres de vie, chrono, 41 combattants nommés, tous les coups sous le nom, les stocks et le MAX, coups reconnus au stick, 7 lieux.
 
 ![The King of Fighters 2002](images/games/kof2002.jpg)
 
-**The King of Fighters 2003** (`kof2003`). Chrono, 37 combattants nommés, leurs coups sous le nom, coups reconnus au stick.
+![The King of Fighters 2002, un coup désespéré, le K.O. et PERFECT !](images/kof2002_desperation_move.gif)
+
+**The King of Fighters 2003** (`kof2003`). Barres de vie avec RetroArch, chrono, 37 combattants nommés, tous les coups sous le nom, les stocks, les relais et le Leader Super, coups reconnus au stick.
 
 ![The King of Fighters 2003](images/games/kof2003.jpg)
+
+![The King of Fighters 2003, le Leader Super du chef d'une équipe](images/kof2003_leader_super.gif)
 
 **The Last Blade** (`lastblad`). Barres de vie, chrono, 15 combattants nommés, leurs coups sous le nom, coups reconnus au stick, 9 lieux.
 

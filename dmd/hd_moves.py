@@ -1004,15 +1004,15 @@ def badge(stock, slots, extra, maxed, red, only=False):
     MAX ACTIVÉ for the MAX of A+B+C (test 8). / La pastille dit pourquoi un coup peut sortir : MAX quand tous les
     stocks sont allumés, comme le dit le jeu, MAX ACTIVÉ pour le MAX de A+B+C. Returns (word, colour, ink)."""
     if maxed and red:
-        return "MAX + VIE ROUGE", GOLD, (40, 24, 0)
+        return tr("MAX + VIE ROUGE", "MAX + RED LIFE"), GOLD, (40, 24, 0)
     if maxed and not extra:
         return tr("MAX ACTIVÉ", "MAX ON"), GOLD, (40, 24, 0)
     if red and not extra and not maxed and stock:
-        return "STOCK + VIE ROUGE", (230, 50, 40), WHITE          # '99: what its stronger move needs / ce qu'il faut au SDM
+        return tr("STOCK + VIE ROUGE", "STOCK + RED LIFE"), (230, 50, 40), WHITE   # '99: what its stronger move needs
     if maxed or (slots and stock >= slots):
         return "MAXIMUM" if only or extra else "MAX", GOLD, (40, 24, 0)   # '94 and Extra write MAXIMUM / l'écrivent
     if red:
-        return "VIE ROUGE", (230, 50, 40), WHITE
+        return tr("VIE ROUGE", "RED LIFE"), (230, 50, 40), WHITE
     if only:
         return "POW", CREAM, (10, 14, 28)                         # no mode to name: the gauge, as the game calls it
     if extra:

@@ -1,4 +1,4 @@
-The 155 Neo Geo games on the HD marquee and, under it, on the 128 x 32 LED panel. Both are drawn by ArcadeDMD itself. The fighting games and the Metal Slug games are shown as version 1.41 draws them, from their demo (`tools/wiki_images.py`), the others from a recorded game with the game files of version 1.39. What each game shows is in [[Fighting Games]], [[Metal Slug]] and [[Neo Geo Games]].
+The 155 Neo Geo games on the HD marquee and, under it, on the 128 x 32 LED panel. Both are drawn by ArcadeDMD itself. The fighting games and the Metal Slug games are shown as version 1.41 draws them, the ten King of Fighters as version 1.42 does, each with a film of a game recorded on a cabinet under it, from their demo (`tools/wiki_images.py`), the others from a recorded game with the game files of version 1.39. What each game shows is in [[Fighting Games]], [[Metal Slug]] and [[Neo Geo Games]].
 
 ## Neo Geo fighting games
 
@@ -146,45 +146,65 @@ The 155 Neo Geo games on the HD marquee and, under it, on the 128 x 32 LED panel
 
 ![SNK vs. Capcom](images/games/svc.jpg)
 
-**The King of Fighters '94** (`kof94`). Life bars, timer, 26 fighters named, their moves under the name, moves recognised at the stick, 9 stages, gauge.
+**The King of Fighters '94** (`kof94`). Life bars, timer, 26 fighters named, every move under the name, the POW gauge with MAXIMUM and the red life, moves recognised at the stick, 9 stages.
 
 ![The King of Fighters '94](images/games/kof94.jpg)
 
-**The King of Fighters '95** (`kof95`). Life bars, timer, 26 fighters named, their moves under the name, moves recognised at the stick, 9 stages, gauge.
+![The King of Fighters '94, a desperation move with the red life, from a game recorded on a cabinet](images/kof94_desperation_move.gif)
+
+**The King of Fighters '95** (`kof95`). Life bars, timer, 26 fighters named, every move under the name, the POW gauge with MAXIMUM and the red life, moves recognised at the stick, 9 stages.
 
 ![The King of Fighters '95](images/games/kof95.jpg)
 
-**The King of Fighters '96** (`kof96`). Life bars, timer, 29 fighters named, their moves under the name, moves recognised at the stick, 9 stages, gauge.
+![The King of Fighters '95, a desperation move with the red life, then the K.O.](images/kof95_desperation_move.gif)
+
+**The King of Fighters '96** (`kof96`). Life bars, timer, 29 fighters named, every move under the name, the POW gauge with MAXIMUM and the red life, DM ! and SDM !, moves recognised at the stick, 9 stages.
 
 ![The King of Fighters '96](images/games/kof96.jpg)
 
-**The King of Fighters '97** (`kof97`). Life bars, timer, 32 fighters named, desperation moves under the gauge, moves recognised at the stick, 6 stages.
+![The King of Fighters '96, SDM ! with MAXIMUM and the red life at once](images/kof96_super_desperation_move.gif)
+
+**The King of Fighters '97** (`kof97`). Life bars, timer, 32 fighters named, every move under the name, the stocks and the Extra gauge, moves recognised at the stick, 6 stages.
 
 ![The King of Fighters '97](images/games/kof97.jpg)
 
-**The King of Fighters '98** (`kof98`). Life bars, timer, 38 fighters named, desperation moves under the gauge, moves recognised at the stick, 9 stages.
+![The King of Fighters '97, the second player's HOUOU KYAKU in the MAX of Extra](images/kof97_player2_dm.gif)
+
+**The King of Fighters '98** (`kof98`). Life bars, timer, 38 fighters named, every move under the name, the stocks and the Extra gauge, moves recognised at the stick, 9 stages.
 
 ![The King of Fighters '98](images/games/kof98.jpg)
 
-**The King of Fighters '99** (`kof99`). Life bars, timer, 34 fighters named, their moves under the name, moves recognised at the stick, 6 stages.
+![The King of Fighters '98, ROUND 1 and FIGHT !](images/kof98_round_start.gif)
+
+**The King of Fighters '99** (`kof99`). Life bars, timer, 34 fighters named, every move under the name, the stocks and the strikers left, moves recognised at the stick, 6 stages.
 
 ![The King of Fighters '99](images/games/kof99.jpg)
 
-**The King of Fighters 2000** (`kof2000`). Life bars, timer, 36 fighters named, their moves under the name, moves recognised at the stick, 9 stages.
+![The King of Fighters '99, a stock and the red life, the stronger desperation move](images/kof99_super_desperation_move.gif)
+
+**The King of Fighters 2000** (`kof2000`). Life bars, timer, 36 fighters named, every move under the name, the stocks, the strikers left, Counter Mode and Armor Mode, moves recognised at the stick, 9 stages.
 
 ![The King of Fighters 2000](images/games/kof2000.jpg)
 
-**The King of Fighters 2001** (`kof2001`). Life bars, timer, 42 fighters named, their moves under the name, moves recognised at the stick, 6 stages.
+![The King of Fighters 2000, Counter Mode and a desperation move in it](images/kof2000_counter_mode.gif)
+
+**The King of Fighters 2001** (`kof2001`). Life bars, timer, 42 fighters named, every move under the name, teams of one to four fighters, a stock for each striker, moves recognised at the stick, 6 stages.
 
 ![The King of Fighters 2001](images/games/kof2001.jpg)
 
-**The King of Fighters 2002** (`kof2002`). Life bars, timer, 41 fighters named, desperation moves under the gauge, moves recognised at the stick, 7 stages, gauge.
+![The King of Fighters 2001, the fourth fighter of a team beaten and the match won](images/kof2001_four_fighters.gif)
+
+**The King of Fighters 2002** (`kof2002`). Life bars, timer, 41 fighters named, every move under the name, the stocks and MAX, moves recognised at the stick, 7 stages.
 
 ![The King of Fighters 2002](images/games/kof2002.jpg)
 
-**The King of Fighters 2003** (`kof2003`). Timer, 37 fighters named, their moves under the name, moves recognised at the stick.
+![The King of Fighters 2002, a desperation move, the K.O. and PERFECT !](images/kof2002_desperation_move.gif)
+
+**The King of Fighters 2003** (`kof2003`). Life bars with RetroArch, timer, 37 fighters named, every move under the name, the stocks, the tags and the Leader Super, moves recognised at the stick.
 
 ![The King of Fighters 2003](images/games/kof2003.jpg)
+
+![The King of Fighters 2003, the Leader Super of a team's leader](images/kof2003_leader_super.gif)
 
 **The Last Blade** (`lastblad`). Life bars, timer, 15 fighters named, their moves under the name, moves recognised at the stick, 9 stages.
 

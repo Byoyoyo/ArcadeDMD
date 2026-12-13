@@ -125,10 +125,10 @@ def play(game, capture, start, stops, cfg=None):
     while stops:
         clock[0] = t
         while i < len(rows) and rows[i][0] <= t + 1e-9:
-            _, name, value = rows[i]
+            at, name, value = rows[i]
             i += 1
             if name != "_end":
-                eng.state.update(name, value, t)
+                eng.state.update(name, value, t, at=at)     # the stick keeps the time it was read
         for k, spec in tag.items():
             v = resolve_value(spec, eng.state.values)
             if v is not None and eng.state.values.get(k) != v:
@@ -275,7 +275,7 @@ def check_stocks():
     assert m.gauge(vals, "") == (9, 1), f"kof99: 0x39 is a stock and 9 ({m.gauge(vals, '')})"
     assert m.gauge(vals, "_p2") == (48, 3), f"kof99: 0x90 is three stocks, the bar full ({m.gauge(vals, '_p2')})"
     assert badge(3, 3, False, False, False)[0] == "MAX" and badge(1, 3, False, False, False)[0] == "1 STOCK"
-    assert badge(1, 3, False, False, True)[0] == "STOCK + VIE ROUGE", "kof99: a stock and the red life on the badge"
+    assert badge(1, 3, False, False, True)[0] in ("STOCK + VIE ROUGE", "STOCK + RED LIFE"), "kof99: a stock and the red life on the badge"
     assert m.available("p1", vals, 60) and not m.available("p1", dict(vals, _pow=0x2F), 5), "kof99: a move needs a stock"
     vals.update(_pow=0x09, _dm=3, _p1_act=176)                    # the flag, a stock gone, the number of his Ryuuko Ranbu
     m.update(vals, {}, 1.2, "k", g, both)
@@ -453,10 +453,10 @@ def check_leader():
         while t < until:
             clock[0] = t
             while i < len(rows) and rows[i][0] <= t + 1e-9:
-                _, name, value = rows[i]
+                at, name, value = rows[i]
                 i += 1
                 if name != "_end":
-                    eng.state.update(name, value, t)
+                    eng.state.update(name, value, t, at=at)
             if eng.derived:
                 for k, v in derive(eng.derived, eng.state.values).items():
                     if eng.state.values.get(k) != v:

@@ -1,4 +1,4 @@
-Each of the 57 Neo Geo fighting games has its own file in `games\`, official variants included, and so have the 34 Capcom fighting games. The King of Fighters '98 was tuned round after round on a real cabinet, from recorded games, and so were '97 and 2002 in 1.33.1.
+Each of the 57 Neo Geo fighting games has its own file in `games\`, official variants included, and so have the 34 Capcom fighting games. The King of Fighters '98 was tuned round after round on a real cabinet, from recorded games, and so were '97 and 2002 in 1.33.1, then the seven other King of Fighters, '94 to 2003, in 1.42.
 
 ![ROUND 1 and FIGHT ! in The King of Fighters '98](images/kof98_round_start.gif)
 
@@ -9,8 +9,8 @@ Each of the 57 Neo Geo fighting games has its own file in `games\`, official var
 - The rounds won as gold stars under the health bars, read in the game or counted from the K.O. in every game of single fighters. A match won says how many rounds to how many.
 - K.O. in big red letters on the loser's side and WIN in gold on the winner's, DOUBLE K.O., TIME UP, PERFECT, confetti for the winner.
 - ROUND 2, ROUND 3... when the game starts the round, and FIGHT ! with the game's own FIGHT, GO or EN GARDE (as its timer starts in the games where that call is not read yet).
-- The next King of Fighters fighter entering once the K.O. is over, and when a team loses its third fighter, P1 WINS and the team eliminated.
-- Since 1.41 the fights are drawn on black. In The King of Fighters '97, '98 and 2002 the game's logo goes small in the top row and the panel under a player's name lists every move of his fighter (see the book of moves below).
+- The next King of Fighters fighter entering once the K.O. is over, and when a team loses its last fighter, P1 WINS and the team eliminated. The King of Fighters 2001 goes on to the last of the one to four fighters a team fields.
+- Since 1.41 the fights are drawn on black. In The King of Fighters '94 to 2003 the game's logo goes small in the top row and the panel under a player's name lists every move of his fighter (see the book of moves below).
 - **Draw a stage behind the fights**, in the Screens tab of the window, brings back the stage that follows the game's own backdrop, in The King of Fighters '96 to 2000, Rage of the Dragons, Garou, Samurai Shodown II to IV, the Street Fighter games and more (see [[HD Marquee]] for the list of backdrops). The nine stages of The King of Fighters '98 are drawn after the game's places and change with the rounds as in the game.
 - When nobody plays, the coin screen (see [[Usage]]).
 
@@ -32,11 +32,61 @@ Under the name of each human player, a panel.
 ### The book of moves, without the stage (1.41)
 
 - The panel keeps the badge, the gauge and the inputs pressed on its top edge. Under them, every special move of the fighter is a card, its name over its arrows and its buttons. A card lights up arrow after arrow as the stick does the motion. The stick is what is read there, not whether the move came out.
-- The desperation moves are beside the special moves, pale until one can come out. Then they light up in gold frames and get wider and bigger.
-- A player alone has his desperation moves on the side nobody plays, bigger still once one can come out. The other team goes small beside its name and PRESS START small in the top row.
-- With two players, the desperation moves widen as far as the special moves beside them keep arrows a player reads. A fighter with seven or eight special moves keeps them as they are, and his desperation moves widen less or only light up.
+- The desperation moves are beside the special moves, pale until one can come out.
+- A player alone has his desperation moves on the side nobody plays, in a gold frame and bigger once one can come out. The other team goes small beside its name and PRESS START small in the top row.
+- With two players, the desperation moves that can come out get bigger, without a frame, their names in gold, over the height of the panel (1.42). The special moves get smaller beside them meanwhile, as far as their arrows stay ones a player reads, and take their place back afterwards.
 - The cards take one, two or three columns, whichever leaves the biggest arrows and letters. When the names are long, a card puts its name and its command on one line. A name is cut short only when keeping it whole would leave arrows too small.
 - **List every move of the fighter under his name**, in the Screens tab of the window, turned off, gives the desperation moves alone back, bigger, with PRESS START big on the side nobody plays.
+
+### The tighter fight screen (1.42)
+
+With the book of moves, the fight screen of the King of Fighters games is laid out tighter.
+
+- The lists reach the sides of the screen. The top of the screen is smaller, with the scores, the health bars at their full width, the timer and the names.
+- Under each name, a line scrolls the buttons pressed, the newest coming in last.
+- The credits and the matches won sit between the two lists, the top of the credits level with the top of the lists.
+- A player alone has his stick and his four buttons in the middle, under the credits. The ball leans where the stick is pushed, a button lights while it is held, and the whole dims after a few seconds without a touch.
+- ROUND, FIGHT !, PERFECT ! and the winner are bigger, in the middle of the whole screen, over a light veil.
+- The name of a desperation move comes over the lists, then joins the bar of the player.
+- **Give that list the whole width, with a smaller top of the screen**, in the Screens tab of the window, turned off, gives the screen of 1.41 back.
+
+### Each King of Fighters and its gauge (1.42)
+
+The seven other games were learned from games recorded whole on a cabinet. Each panel follows the rules of its game.
+
+| Game | What the panel shows | A desperation move |
+|---|---|---|
+| '94, '95 | the POW gauge, MAXIMUM while it is full, RED LIFE while the bar flashes | at MAXIMUM, or with the red life |
+| '96 | the same gauge | the same, and SDM ! with MAXIMUM and the red life at once |
+| '97, '98 | the stocks in Advanced, the gauge and MAXIMUM with its timer in Extra | a stock in Advanced, MAXIMUM or the red life in Extra |
+| '99 | a square for each stock, three at most, and the strikers left | a stock, and SDM ! with the red life |
+| 2000 | the stocks, the strikers left, COUNTER MODE and ARMOR MODE with their timer | a stock, and SDM ! with three stocks |
+| 2001 | one stock and one more for each striker of the team | a stock, and SDM ! with two stocks |
+| 2002 | the stocks, MAX by B+C and its timer | a stock, free in MAX, and SDM ! in MAX with a stock |
+| 2003 | three stocks, the three fighters of the team | a stock, and the Leader Super with two stocks, for the leader of the team alone |
+
+- A desperation move is announced when the game itself says it came out, where the game says it. The stock that goes tells it elsewhere.
+- For the moves learned on a cabinet the name is the one the game gives, not the one the stick's motion looks like.
+- The arrows of the lists turn to the side the fighter faces, read in the game, and a motion is only read that way round.
+- The King of Fighters 2003 is one long fight where the fighters of a team change places. The marquee says K.O. alone until a team has lost its three fighters. Its bars and its stocks are read with RetroArch, not with MAME yet.
+- In The King of Fighters 2003 the leader of a team has his Leader Super under his desperation moves, in blue with a LEADER tag and a square for each stock it asks. It is announced LEADER SUPER when two stocks go at once.
+- Counter Mode and Armor Mode of The King of Fighters '99 are not shown yet.
+
+![The King of Fighters '94, a desperation move with the red life, from a game recorded on a cabinet](images/kof94_desperation_move.gif)
+
+![The King of Fighters '95, a desperation move with the red life, then the K.O.](images/kof95_desperation_move.gif)
+
+![The King of Fighters '96, SDM ! with MAXIMUM and the red life at once](images/kof96_super_desperation_move.gif)
+
+![The King of Fighters '99, a stock and the red life, the stronger desperation move](images/kof99_super_desperation_move.gif)
+
+![The King of Fighters 2000, Counter Mode and a desperation move in it](images/kof2000_counter_mode.gif)
+
+![The King of Fighters 2001, the fourth fighter of a team beaten and the match won](images/kof2001_four_fighters.gif)
+
+![The King of Fighters 2002, a desperation move, the K.O. and PERFECT !](images/kof2002_desperation_move.gif)
+
+![The King of Fighters 2003, the Leader Super of a team's leader](images/kof2003_leader_super.gif)
 
 ## The moves panel of the other fighting games
 
@@ -122,7 +172,7 @@ When a health bar, a timer or a name does not match the screen, run `test_retroa
 | The King of Fighters 2000 | `kof2000.json` | yes | yes | yes (36) | yes | yes | - (the game has no score) |
 | The King of Fighters 2001 | `kof2001.json` | yes | yes | yes (42) | yes | yes | assumed, to be checked |
 | The King of Fighters 2002 | `kof2002.json` | yes | yes | yes (41) | yes | yes | assumed, to be checked |
-| The King of Fighters 2003 | `kof2003.json` | - | yes | yes (37) | yes | - | RetroAchievements, to be checked |
+| The King of Fighters 2003 | `kof2003.json` | yes, with RetroArch | yes | yes (37) | yes | - | RetroAchievements, to be checked |
 | The King of Fighters 2003 (Japan, JAMMA PCB) | `kf2k3pcb.json` | - | yes | - | - | - | to learn |
 | The Last Blade | `lastblad.json` | yes | yes | yes (15) | yes | yes | RetroAchievements, to be checked |
 | The Last Blade 2 | `lastbld2.json` | yes | yes | yes (20) | yes | yes | RetroAchievements, to be checked |
