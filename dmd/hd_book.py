@@ -31,6 +31,7 @@ FORWARD = (350, 326, 302, 276)    # and the widths they may take once one can co
 # trial (ARCADEDMD_FIGHT_BIGDM=1): beside another player the desperation moves that can come out get bigger still, over
 # the whole height of the panel and wider, and the special moves smaller meanwhile / essai : à deux joueurs les coups
 # désespérés possibles grossissent encore, sur toute la hauteur du panneau et plus larges, les coups spéciaux plus petits
+# and without a frame of their own, which the bigger arrows touched / et sans cadre à eux, que les flèches touchaient
 BIG = os.environ.get("ARCADEDMD_FIGHT_BIGDM") == "1"
 FORWARD_BIG = (450, 425, 400, 375, 350, 326, 302, 276)
 
@@ -227,26 +228,28 @@ def forward_width(hd, cards, span, height):
 
 def _card_size(hd, n, room, tall, k):
     """The cards of n desperation moves, k of the way forward: (the height of a card, the size of its name, its biggest
-    arrows, where the name sits in the card, where the command does). room: the height they have beside the special
-    moves; tall: the one they may take once forward (the trial).
+    arrows, how far down the card its name sits, how far its command). room: the height they have beside the special
+    moves; tall: the one their rows may take once forward (the trial), where a name keeps clear of its arrows and the
+    arrows of the row under them.
     / Les cartes de n coups désespérés, à k du chemin vers l'avant. room : la hauteur à côté des coups spéciaux ;
-    tall : celle qu'elles peuvent prendre une fois devant (l'essai)."""
+    tall : celle que leurs lignes peuvent prendre une fois devant (l'essai), où un nom reste à l'écart de ses flèches
+    et les flèches de la ligne du dessous."""
     S = hd.S
-    small = min(S(62), room / n)
+    small, tight = min(S(62), room / n), n >= 4
     if not BIG:
-        nf, tight = int(_lerp(S(15), S(19), k)), n >= 4           # the leader's moves under the others: smaller, so
+        nf = int(_lerp(S(15), S(19), k))                          # the leader's moves under the others: smaller, so
         if tight:                                                 # that a name stays clear of its command / plus petit
             nf = min(nf, int(small * 0.34))
-        return small, nf, min(int(_lerp(S(11), S(17), k)), int(small * (0.23 if tight else 0.27))), 0.28, 0.72 if tight else 0.70
-    ch = _lerp(small, min(S(84), tall / n), k)                    # forward, the whole height / devant, toute la hauteur
-    if n <= 2:
-        nf, share, yn, yc = int(_lerp(S(15), S(22), k)), 0.27, 0.26, 0.69
-    elif n == 3:                                                  # three in the height: the arrows before the names
-        nf, share, yn, yc = int(_lerp(S(15), S(18), k)), _lerp(0.27, 0.28, k), _lerp(0.28, 0.24, k), 0.70
-    else:
-        nf, share = min(int(_lerp(S(15), S(16), k)), int(ch * 0.29)), _lerp(0.23, 0.28, k)
-        yn, yc = _lerp(0.28, 0.25, k), _lerp(0.72, 0.68, k)
-    return ch, nf, min(int(_lerp(S(11), S(20), k)), int(ch * share)), yn, yc
+        return (small, nf, min(int(_lerp(S(11), S(17), k)), int(small * (0.23 if tight else 0.27))), small * 0.28,
+                small * (0.72 if tight else 0.70))
+    nf0 = min(S(15), int(small * 0.34)) if tight else S(15)
+    r0 = min(S(11), int(small * (0.23 if tight else 0.27)))
+    ch1 = min(S(84), tall / n)
+    nf1 = min(S(22) if n <= 2 else S(18) if n == 3 else S(15), int(ch1 * 0.29))
+    r1 = min(S(20), int((ch1 - nf1 - S(8)) / 2))
+    yn1, yc1 = S(1) + nf1 / 2, nf1 + S(2) + (ch1 - nf1 - S(2) - S(5)) / 2
+    return (_lerp(small, ch1, k), int(_lerp(nf0, nf1, k)), int(_lerp(r0, r1, k)), _lerp(small * 0.28, yn1, k),
+            _lerp(small * (0.72 if tight else 0.70), yc1, k))
 
 
 def _cards_need(hd, moves, lines, room, tall):
@@ -360,15 +363,16 @@ def _cards(hd, screen, moves, lines, avail, maxed, names, xa, xb, top, bottom, n
     """The desperation moves beside the special moves, each a card. grow: (top, bottom) they reach once forward (the
     trial). / Les coups désespérés à côté, chacun une carte. grow : (haut, bas) qu'ils atteignent une fois devant."""
     S, n = hd.S, len(lines)
-    top1, bottom1 = grow if grow else (top, bottom)
-    ch, nf, rmax, yn, yc = _card_size(hd, n, bottom - top, bottom1 - top1, k)
-    if grow:                                                      # fewer cards than the height: in its middle once forward
-        top = _lerp(top, top1 + max(0, (bottom1 - top1 - n * ch) / 2), k)
+    tall = grow[1] - grow[0] if grow else bottom - top
+    ch, nf, rmax, yn, yc = _card_size(hd, n, bottom - top, tall, k)
+    if grow:                                                      # the trial: forward they are bigger and have no frame,
+        full = min(S(84), tall / n)                               # in the middle of the height when they are few
+        top = _lerp(top, grow[0] + max(0, (tall - n * full) / 2), k)   # / plus gros et sans cadre, au milieu quand peu
     for i, (nm, steps, states, tag, tcol, groups, held, lead) in enumerate(lines):
         x, y = xa + S(8), top + i * ch
         lit = tag is not None or any(st == "ok" for st in states)
         can = lead["ready"] if lead else avail                    # the leader's move has its own stocks to wait for
-        if can:                                                   # one can come out: the card comes forward / passe devant
+        if can and not grow:                                      # one can come out: the card comes forward / passe devant
             beat = 0.5 + 0.5 * math.sin(now * 5.0 + i)
             plate = _plate(moves, hd, int(xb - xa), int(ch - S(4)), LEADER if lead else GOLD, S(10),
                            fill=(120, 178, 255, 30) if lead else (255, 214, 120, 26))
@@ -376,8 +380,8 @@ def _cards(hd, screen, moves, lines, avail, maxed, names, xa, xb, top, bottom, n
             screen.blit(plate, (int(xa), int(y + S(2))))
         if lead:
             col = (LEADER if lit else LEAD_NAME) if can else LEAD_PALE
-        else:
-            col = (GOLD if maxed or lit else CREAM) if avail else PALE
+        else:                                                     # without a frame, gold says it can come out
+            col = (GOLD if maxed or lit or grow else CREAM) if avail else PALE
         pill = _pill_w(hd, moves.leader_need, S(13)) + S(12) if lead and not tag else 0
         troom = S(18) if not tag else S(70)                       # the word at the end of a leader's row is a longer one
         if tag and lead:                                          # / le mot au bout de la ligne d'un chef est plus long
@@ -387,20 +391,20 @@ def _cards(hd, screen, moves, lines, avail, maxed, names, xa, xb, top, bottom, n
         if pill and nm != full:                                   # a long name: the pill keeps its squares and drops its
             word, pill = False, _pill_w(hd, moves.leader_need, S(13), word=False) + S(12)   # word / garde ses carrés seuls
             nm, size = _name(hd, full, nf, int(xb - xa) - S(18) - pill, S(12))
-        w = hd.put(screen, hd.text(nm, "xbold", size, col, glow=0.3 if can else 0), x, y + ch * yn, "left", "middle")
+        w = hd.put(screen, hd.text(nm, "xbold", size, col, glow=0.3 if can else 0), x, y + yn, "left", "middle")
         if tag:
-            hd.put(screen, hd.text(tag, "black", S(18), tcol, glow=0.4), x + w + S(10), y + ch * yn, "left", "middle")
+            hd.put(screen, hd.text(tag, "black", S(18), tcol, glow=0.4), x + w + S(10), y + yn, "left", "middle")
         elif lead:
-            _pill(hd, screen, moves, x + w + S(10), y + ch * yn, can, moves.leader_need, S(13), word=word)
+            _pill(hd, screen, moves, x + w + S(10), y + yn, can, moves.leader_need, S(13), word=word)
         slots = len(steps) + sum(len(g) for g in groups)
         r, sp = _fit(hd, slots, len(groups), xb - xa - S(18), rmax, S(7))
-        xe = _command(hd, screen, moves, x, y + ch * yc, r, sp, steps, groups, names, states=states,
+        xe = _command(hd, screen, moves, x, y + yc, r, sp, steps, groups, names, states=states,
                       held=held, bright=can, plus=bool(steps), seq=bool(lead and lead.get("seq")))
         when = WHEN.get(lead.get("when")) if lead else None
         if when:                                                  # where he must be, as for a special move / où il doit être
             t = hd.text(tr(*when), "black", S(11), GREY, glow=0)
             if xe + S(6) + t["w"] <= xb - S(6):
-                hd.put(screen, t, xe + S(6), y + ch * yc, "left", "middle")
+                hd.put(screen, t, xe + S(6), y + yc, "left", "middle")
 
 
 def _plate_dm(hd, screen, moves, lines, avail, maxed, names, who, color, x0, x1, y0, y1, now, k):
@@ -485,10 +489,10 @@ def draw_book(hd, header, screen, moves, side, vals, game, name, x0, x1, y0, y1,
         grow = None
         if BIG:                                                   # forward they take the height of the panel, up to its
             allowed = wide                                        # top edge where the gauge leaves it free, and no more
-            for up in (y0 + S(8), top):                           # width than their cards ask / toute la hauteur du
-                grow = (up, y1 - S(6))                            # panneau, jusqu'à son bord là où la jauge le laisse libre
+            for up in (y0 + S(9), top):                           # width than their cards ask / toute la hauteur du
+                grow = (up, y1 - S(10))                           # panneau, jusqu'à son bord là où la jauge le laisse libre
                 wide = max(S(BESIDE), min(allowed, _cards_need(hd, moves, lines, bottom - top, grow[1] - grow[0])))
-                if x1 - S(8) - wide >= book.get("edge_end", x1) + S(8):
+                if up == top or x1 - S(8) - wide >= book.get("edge_end", x1) + S(8):
                     break
         wd = _lerp(S(BESIDE), wide, k)
         _cards(hd, screen, moves, lines, avail, maxed, names, x1 - S(8) - wd, x1 - S(8), top, bottom, now, k, grow)
