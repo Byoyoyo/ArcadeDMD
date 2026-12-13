@@ -556,6 +556,10 @@ class FightFX:
                     # et son nom attendent ce K.O. (3 s au plus, un TIME UP perdu)
                     prev = self.lost_raw.get(side)
                     named = self.lost_named.get(side)
+                    if named is None and self.tag_team:                       # a match fought in one go: the name was set
+                        named = 0                                             # before any count, when nobody was beaten
+                        # (the first fighter to come after a K.O. had no band, the second had one, The King of Fighters
+                        # 2003 of 13 December 2026) / le nom date d'avant tout compte, quand personne n'était battu
                     # the name read from the fighter on screen changes only as the next round begins, seconds after the
                     # count (KOF 2002, the capture, 1.33 test 10): a count gone up since the name was last set counts
                     # too / le nom lu sur le combattant à l'écran ne change qu'au round suivant : un compte monté depuis

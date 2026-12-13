@@ -38,10 +38,12 @@ def _width(slots, pluses, r, sp):
 
 
 def _command(hd, screen, moves, x, y, r, sp, steps, groups, names, lit=0, states=None, held=(), bright=True, pulse=1.0,
-             plus=True):
+             plus=True, seq=False):
     """A command on one line: its arrows, then its buttons. Returns where it ends. plus: False leaves out the + before
-    the first buttons, for a move without a motion. / Une commande sur une ligne. plus : False retire le + devant les
-    premiers boutons, pour un coup sans geste."""
+    the first buttons, for a move without a motion. seq: the buttons are pressed one after the other, a chevron
+    between them, and a number among them is a direction of the stick. / Une commande sur une ligne. plus : False
+    retire le + devant les premiers boutons, pour un coup sans geste. seq : les boutons se pressent l'un après l'autre,
+    un chevron entre eux, et un nombre parmi eux est une direction du stick."""
     pg = hd.pg
     for j, d in enumerate(steps):
         st = states[j] if states is not None and j < len(states) else ("ok" if j < lit else "dim")
@@ -53,13 +55,21 @@ def _command(hd, screen, moves, x, y, r, sp, steps, groups, names, lit=0, states
             pg.draw.line(screen, MISS, (x + r - dd, y + dd), (x + r + dd, y - dd), max(2, hd.S(3)))
         x += 2 * r + sp
     for gi, group in enumerate(groups):
-        if plus or gi:
+        if seq and gi:                                            # then / puis
+            d, wd = r * 0.42, max(2, hd.S(3))
+            pg.draw.lines(screen, CREAM if bright else GREY, False,
+                          [(x + r * 0.8 - d * 0.6, y - d), (x + r * 0.8 + d * 0.6, y), (x + r * 0.8 - d * 0.6, y + d)], wd)
+            x += r * 1.6 + sp
+        elif not seq and (plus or gi):
             hd.put(screen, hd.text("+", "black", max(hd.S(10), int(r * 1.4)), CREAM if bright else GREY, glow=0), x + r * 0.8, y,
                    "center", "middle")
             x += r * 1.6 + sp
         for b in group:
             if b in BTN_COL:
                 button(hd, screen, x + r, y, int(r * pulse), b, names, alpha=255 if bright else 150, moves=moves)
+                x += 2 * r + sp
+            elif seq and isinstance(b, int):                      # a direction among the buttons / une direction parmi eux
+                arrow(hd, screen, x + r, y, r, b, (200, 205, 225), alpha=235 if bright else 150, moves=moves)
                 x += 2 * r + sp
     return x
 
@@ -250,8 +260,14 @@ def _leader_lines(moves, side, rows, lead, ready, now):
         if not ready and tag is None:
             states = ["dim"] * len(cmd)
         steps = [MIRROR[c] for c in cmd] if mir else list(cmd)
-        groups = [g for g in ([b for b in grp if b in BTN_COL] for grp in _buttons(btn)) if g]
-        out.append((nm, steps, states, tag, tcol, groups, (), {"ready": ready or tag is not None, "when": when}))
+        seq = "," in btn                                          # A,C,B,D: one press after the other, a digit there a
+        if seq:                                                   # direction / l'un après l'autre, un chiffre une direction
+            keys = [t.strip() for t in btn.split(",")]
+            groups = [[(MIRROR[int(t)] if mir else int(t)) if t.isdigit() else t]
+                      for t in keys if t in BTN_COL or (len(t) == 1 and t in "12346789")]
+        else:
+            groups = [g for g in ([b for b in grp if b in BTN_COL] for grp in _buttons(btn)) if g]
+        out.append((nm, steps, states, tag, tcol, groups, (), {"ready": ready or tag is not None, "when": when, "seq": seq}))
     return out
 
 
@@ -326,7 +342,7 @@ def _cards(hd, screen, moves, lines, avail, maxed, names, xa, xb, top, bottom, n
         r, sp = _fit(hd, slots, len(groups), xb - xa - S(18),
                      min(int(_lerp(S(11), S(17), k)), int(ch * (0.23 if tight else 0.27))), S(7))
         xe = _command(hd, screen, moves, x, y + ch * (0.72 if tight else 0.70), r, sp, steps, groups, names, states=states,
-                      held=held, bright=can, plus=bool(steps))
+                      held=held, bright=can, plus=bool(steps), seq=bool(lead and lead.get("seq")))
         when = WHEN.get(lead.get("when")) if lead else None
         if when:                                                  # where he must be, as for a special move / où il doit être
             t = hd.text(tr(*when), "black", S(11), GREY, glow=0)
@@ -373,7 +389,7 @@ def _plate_dm(hd, screen, moves, lines, avail, maxed, names, who, color, x0, x1,
         hd.put(screen, hd.text(nm, "xbold", size, col, glow=0.35 if can else 0), xn, y, "right", "middle")
         r, sp, _ = fits[i]
         x = _command(hd, screen, moves, xn + S(12), y, r, sp, steps, groups, names, states=states, held=held, bright=can,
-                     plus=bool(steps))
+                     plus=bool(steps), seq=bool(lead and lead.get("seq")))
         if tag:
             hd.put(screen, hd.text(tag, "black", S(24), tcol, glow=0.4), x + S(8), y, "left", "middle")
         elif lead:

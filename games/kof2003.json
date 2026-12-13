@@ -728,7 +728,7 @@
   "max_buttons": "",
   "tag_team": true,
   "leader_stocks": 2,
-  "leader_note": "the Leader Desperation Move takes two stocks at once and only the leader of a team does it (the game's command list). Seen once in a recording, by the computer: Maxima, the leader of its team, two stocks gone at once and 43 % of the other fighter's life (a game on the cabinet of 13 December 2026). Two stocks gone at once from the leader in the ring are told LDM ! on the row of that move (a trial, behind ARCADEDMD_FIGHT_LEADER)",
+  "leader_note": "the Leader Desperation Move, a Leader Super, takes two stocks at once and only the leader of a team does it (the game's command list). Played by hand in a game on the cabinet of 13 December 2026: Duolon, the leader of his team, pressed A, C, B and D one after the other, and his stocks went from 3 to 1, then from 2 to 0 a moment later; the seven times the four buttons took more than 0.45 s nothing came out. Seen once from the computer too: Maxima, the leader of its team, two stocks gone at once and 43 % of the other fighter's life (a game of the same day). Two stocks gone at once from the leader in the ring are told on the row of that move",
   "tag_note": "the match is one fight: the fighters of a team change places at will (B+C), a fighter beaten lets the next one jump in and the fight goes on, and the timer ends the match. The HD screen says K.O. alone until a team has lost its three fighters, no WIN nor ROUND n between them, and gives a match that ends on time to the team with more fighters left and more life in all (a game on the cabinet of 12 December 2026: two fighters of player 2 beaten 1.4 s apart, then TIME UP with three fighters against one)"
  },
  "capture_renames": {
@@ -1136,7 +1136,7 @@
   "note": "names of the buttons on the HD screen, as in The King of Fighters '98"
  },
  "moves": {
-  "note": "the desperation moves of each fighter, shown under the name and brought forward when one can come out (a stock): numpad notation for a fighter facing right, a letter for a button, A/C either of the two, \"hold\" the steps to keep held; the supers of \"specials\" above, from the command list of MAME (command.dat 0.273), its Leader Desperation Moves after them, marked \"leader\": only the leader of a team does them, with two stocks (\"leader_stocks\" in hd), and the panel shows them for the leader alone (a trial, behind ARCADEDMD_FIGHT_LEADER). They are the command list's, none was played by hand in a recording; \"when\" says where the fighter must be, as for the special moves. Robert's Ryuuko Ranbu and Haoh Shoukou Ken came out with these commands in a game on the cabinet of 12 December 2026 (memory recording and 87 screenshots); the others are not checked in the game",
+  "note": "the desperation moves of each fighter, shown under the name and brought forward when one can come out (a stock): numpad notation for a fighter facing right, a letter for a button, A/C either of the two, \"hold\" the steps to keep held; the supers of \"specials\" above, from the command list of MAME (command.dat 0.273), its Leader Desperation Moves after them, marked \"leader\": only the leader of a team does them, with two stocks (\"leader_stocks\" in hd), and the panel shows them for the leader alone. In their \"btn\" a comma is one press after the other (A,C,B,D; a digit there is a direction of the stick), where a + is together. They are the command list's; Duolon's came out with its four buttons one after the other in a game on the cabinet of 13 December 2026, the others were not played by hand in a recording; \"when\" says where the fighter must be, as for the special moves. Robert's Ryuuko Ranbu and Haoh Shoukou Ken came out with these commands in a game on the cabinet of 12 December 2026 (memory recording and 87 screenshots); the others are not checked in the game",
   "ADELHEID": [
    {"name": "G. KREIS", "cmd": "623", "btn": "B/D"},
    {"name": "G. SKLAVEN", "cmd": "236", "btn": "A/C", "leader": true}
@@ -1144,7 +1144,7 @@
   "ASH": [
    {"name": "THERMIDOR", "cmd": "236236", "btn": "A/C"},
    {"name": "PLUVIOSE", "cmd": "236236", "btn": "B/D"},
-   {"name": "SANS-CULOTTES", "cmd": "", "btn": "A+B+C+D", "leader": true}
+   {"name": "SANS-CULOTTES", "cmd": "", "btn": "A,B,C,D", "leader": true}
   ],
   "ATHENA": [
    {"name": "SHINING CRYSTAL BIT", "cmd": "6321463214", "btn": "A/C"},
@@ -1182,7 +1182,7 @@
   "DUOLON": [
    {"name": "HIDEN: GENMU JUON SHIKON", "cmd": "2141236", "btn": "A/C"},
    {"name": "HIDEN: GENMU ONRYOU HEKI", "cmd": "6321463214", "btn": "A/C"},
-   {"name": "OUGI: TAJUU GENMU ANKEI", "cmd": "", "btn": "A+C+B+D", "leader": true}
+   {"name": "OUGI: TAJUU GENMU ANKEI", "cmd": "", "btn": "A,C,B,D", "leader": true}
   ],
   "GATO": [
    {"name": "ZERO KIBA", "cmd": "236236", "btn": "A/C"},
@@ -1279,7 +1279,7 @@
   "SHEN": [
    {"name": "ZETSU! GEKIKEN", "cmd": "236236", "btn": "A/C"},
    {"name": "KOHYOU RENGEKI", "cmd": "236236", "btn": "B/D"},
-   {"name": "BAKUSHIN", "cmd": "", "btn": "C+A+B+C", "leader": true}
+   {"name": "BAKUSHIN", "cmd": "", "btn": "C,A,B,C", "leader": true}
   ],
   "SHINGO": [
    {"name": "GE SHIKI: KAKE HOURIN", "cmd": "236236", "btn": "A/C"},
@@ -1301,7 +1301,8 @@
   ],
   "YAMAZAKI": [
    {"name": "GUILLOTINE", "cmd": "236236", "btn": "A/C"},
-   {"name": "DRILL", "cmd": "6321463214", "btn": "A/C"}
+   {"name": "DRILL", "cmd": "6321463214", "btn": "A/C"},
+   {"name": "KYOUKEN", "cmd": "", "btn": "A,A,6,B,C", "leader": true}
   ],
   "YURI": [
    {"name": "HIEN HOU'OU KYAKU", "cmd": "2363214", "btn": "B/D"},

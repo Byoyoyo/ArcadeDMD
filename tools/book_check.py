@@ -390,6 +390,15 @@ def check_leader():
     r = m.sides["p1"].result
     assert r is None or r[2] != LEADER_KEY, f"kof2003: one stock gone is no leader's move ({r})"
 
+    # a move that is its buttons one after the other (Duolon's came out so on the cabinet), a direction among them
+    # (Yamazaki): no + between them / un coup qui est une suite de boutons, une direction parmi eux
+    line, = hd_book._leader_lines(m, "p1", m.rows(g, "DUOLON"), m.leader_rows(g, "DUOLON"), True, 2.0)
+    assert line[7]["seq"] and line[5] == [["A"], ["C"], ["B"], ["D"]] and line[1] == [], f"kof2003 Duolon: four buttons in a row ({line[5]})"
+    line, = hd_book._leader_lines(m, "p1", m.rows(g, "YAMAZAKI"), m.leader_rows(g, "YAMAZAKI"), True, 2.0)
+    assert line[7]["seq"] and [type(t[0]) for t in line[5]] == [str, str, int, str, str], f"kof2003 Yamazaki: a direction among them ({line[5]})"
+    line = hd_book._leader_lines(m, "p1", m.rows(g, "KIM"), m.leader_rows(g, "KIM"), True, 2.0)[0]
+    assert not line[7]["seq"] and line[5] == [["B"], ["D"]] and len(line[1]) == 5, f"kof2003 Kim: a motion, then two buttons together ({line[5]})"
+
     # a recorded game, a player alone: Robert leads with three stocks, then with one; Joe, his teammate, has none
     seen = []
     real_plate, real_name, real_fit = hd_book._plate_dm, hd_book._name, hd_book._fit
