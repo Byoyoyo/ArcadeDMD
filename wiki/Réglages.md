@@ -37,6 +37,7 @@ Modifie-le avec le Bloc-notes. Un chemin prend des doubles barres obliques inver
 | `style` | `"led"` | `"led"` des LED rondes, `"pixel"` des pixels carrés, `"hd"` la HD lisse |
 | `fight_stage` | `false` | `true` dessine un décor derrière les combats des jeux de combat, sur fond noir sinon (1.41). Voir [[Jeux de combat]] |
 | `fight_book` | `true` | sans le décor, le panneau sous le nom d'un joueur liste tous les coups de son combattant là où le jeu liste ses coups désespérés, `false` garde les seuls coups désespérés (1.41) |
+| `fight_compact` | `true` | avec cette liste, l'écran de combat est plus serré : les listes vont jusqu'aux bords de l'écran, le haut est plus petit, un joueur seul a son stick et ses boutons au milieu. `false` rend l'écran de la 1.41 (1.42) |
 | `hd` | `"auto"` | la grille des LED virtuelles, `"auto"`, `1` (128 x 32), `2` ou `4` (plus fin) |
 | `launchbox` | `""` | le dossier de LaunchBox pour les Clear Logos, quand il n'est pas trouvé tout seul |
 | `coins` | `true` | `false` remet le simple INSERT COIN sur l'écran HD |

@@ -609,8 +609,12 @@ class PreviewOutput:
                 # that failed turned every game after it into big LED dots / pour ce jeu seulement : une scène en panne
                 # laissait tous les jeux suivants en gros points LED jusqu'au redémarrage
                 self.hd_off = self._hd_game()
-                self.log(tr(f"écran HD : {e!r}, affichage LED jusqu'au prochain jeu",
-                            f"HD screen: {e!r}, LED display until the next game"))
+                import traceback                            # where it failed, for the log / l'endroit, pour le journal
+                at = " < ".join(f"{os.path.basename(f.filename)}:{f.lineno}" for f in traceback.extract_tb(e.__traceback__)[::-1][:4])
+                self.log(tr(f"écran HD : {e!r} ({at}), affichage LED jusqu'au prochain jeu",
+                            f"HD screen: {e!r} ({at}), LED display until the next game"))
+                self.screen.fill((0, 0, 0))                 # the LED picture alone, not over the last HD one
+                                                            # / l'image LED seule, pas par-dessus la dernière HD
                 for part in ("fight", "mslug", "game_scene"):          # built again next time / reconstruits la prochaine fois
                     if hasattr(self.hd_view, part):
                         setattr(self.hd_view, part, None)

@@ -9,7 +9,7 @@ ArcadeDMD n'a plus de console depuis la 1.37. Son icône se met près de l'horlo
 ![L'onglet État, The King of Fighters '98 en cours, le marquee et la dalle LED en direct](images/window_status_fr.jpg)
 
 - **État** montre le jeu en cours, le marquee et la dalle LED en direct, RetroArch, MAME, les écrans, les dernières lignes du journal, et lance ArcadeDMD avec Windows ou non.
-- **Écrans** choisit l'écran du marquee parmi ceux que Windows voit (Identifier les écrans affiche un grand numéro sur chacun), l'affichage HD ou LED virtuelles, et la dalle LED (Pixelcade et son port, ZeDMD et sa luminosité). Tester passe une démo de 12 secondes.
+- **Écrans** choisit l'écran du marquee parmi ceux que Windows voit (Identifier les écrans affiche un grand numéro sur chacun), l'affichage HD ou LED virtuelles, et la dalle LED (Pixelcade et son port, ZeDMD et sa luminosité). Trois cases règlent l'écran de combat : la liste de tous les coups sous le nom d'un combattant, cette liste sur toute la largeur avec un haut d'écran plus petit, et un décor derrière les combats (voir [[Jeux de combat]]). Tester passe une démo de 12 secondes.
 - **Émulateurs** vérifie les commandes réseau de RetroArch et les corrige d'un clic, RetroArch fermé (une copie de l'ancien `retroarch.cfg` est gardée à côté). Il vérifie MAME et la version du plugin et l'installe ou le met à jour. Il montre tes boutons pièce et START.
 - **Frontal** choisit d'où viennent les logos, LaunchBox / BigBox, RetroBat ou aucun, et ce que montre le marquee entre deux parties.
 - **Succès** règle le compte RetroAchievements dont les succès débloqués sont annoncés sur le fronton. Voir [[Succès RetroAchievements]].

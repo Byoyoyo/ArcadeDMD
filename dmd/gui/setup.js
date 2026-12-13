@@ -129,6 +129,8 @@ function drawScreens(d) {
       h("div", { class: "grid", style: "--min:260px" },          // the fighting games, a line of their own / les jeux de combat
         h("label", { class: "check" }, h("input", { type: "checkbox", id: "pv-book", class: "pv-dep", checked: pv.fight_book !== false }),
           t("Lister tous les coups du combattant sous son nom", "List every move of the fighter under his name")),
+        h("label", { class: "check" }, h("input", { type: "checkbox", id: "pv-compact", class: "pv-dep", checked: pv.fight_compact !== false }),
+          t("Donner toute la largeur à cette liste, avec un haut d'écran plus petit", "Give that list the whole width, with a smaller top of the screen")),
         h("label", { class: "check" }, h("input", { type: "checkbox", id: "pv-stage", class: "pv-dep", checked: !!pv.fight_stage }),
           t("Dessiner un décor derrière les combats", "Draw a stage behind the fights")))),
     h("div", { class: "card" },
@@ -151,7 +153,8 @@ function drawScreens(d) {
 
 async function saveScreens() {
   const v = (id) => $(id).value.trim();
-  const preview = { enabled: $("pv-on").checked, style: v("pv-style"), topmost: $("pv-top").checked, fight_stage: $("pv-stage").checked, fight_book: $("pv-book").checked };
+  const preview = { enabled: $("pv-on").checked, style: v("pv-style"), topmost: $("pv-top").checked, fight_stage: $("pv-stage").checked, fight_book: $("pv-book").checked,
+    fight_compact: $("pv-compact").checked };
   if (preview.enabled) Object.assign(preview, { x: v("pv-x"), y: v("pv-y"), width: v("pv-w"), height: v("pv-h") });
   const kind = v("led-kind");
   const led = { kind, device: v("led-port"), color_order: v("led-order") };

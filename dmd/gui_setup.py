@@ -188,7 +188,8 @@ class Setup:
             ports = []
         led = "pixelcade" if pc.get("enabled") else "zedmd" if zd.get("enabled") else "none"
         return {"screens": scr, "windows": sys.platform == "win32", "ports": ports,
-                "preview": {k: pv.get(k) for k in ("enabled", "x", "y", "width", "height", "style", "topmost", "mode", "fight_stage", "fight_book")},
+                "preview": {k: pv.get(k) for k in ("enabled", "x", "y", "width", "height", "style", "topmost", "mode", "fight_stage", "fight_book",
+                                                    "fight_compact")},
                 "led": {"kind": led, "device": pc.get("device") or "", "color_order": pc.get("color_order") or "auto",
                         "brightness": zd.get("brightness")}}
 
@@ -217,6 +218,8 @@ class Setup:
             pv["fight_stage"] = bool(pv_in["fight_stage"])
         if "fight_book" in pv_in:                                 # every move of the fighter under his name, on unless told
             pv["fight_book"] = bool(pv_in["fight_book"])
+        if "fight_compact" in pv_in:                              # the tighter fight screen with the book (1.42), on unless told
+            pv["fight_compact"] = bool(pv_in["fight_compact"])
         if pv.get("enabled"):
             pv.setdefault("borderless", True)
         led = data.get("led") if isinstance(data.get("led"), dict) else {}
@@ -561,7 +564,7 @@ class Setup:
         stem = os.path.splitext(last)[0]
         out = os.path.join(self.root, "runtime", "envoi-" + os.path.basename(stem) + ".zip")
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-            for ext in (".log", ".ram"):
+            for ext in (".log", ".ram", "-zone.ram"):
                 if os.path.isfile(stem + ext):
                     z.write(stem + ext, "captures/" + os.path.basename(stem + ext))
             journal = os.path.join(self.root, "runtime", "arcadedmd.log")

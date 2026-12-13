@@ -29,7 +29,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.environ["ARCADEDMD_LANG"] = "en"
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
-for name in ("ARCADEDMD_FIGHT_BOOK", "ARCADEDMD_FIGHT_STAGE"):        # the settings as a new install has them
+for name in ("ARCADEDMD_FIGHT_BOOK", "ARCADEDMD_FIGHT_STAGE", "ARCADEDMD_FIGHT_COMPACT", "ARCADEDMD_FIGHT_LEADER",
+             "ARCADEDMD_FIGHT_BIGDM", "ARCADEDMD_FIGHT_PAD"):         # the settings as a new install has them
     os.environ.pop(name, None)
 TMP = tempfile.mkdtemp(prefix="arcadedmd_wiki_")
 KIT = os.path.join(TMP, "kit")
@@ -84,12 +85,22 @@ FILMS = {
     "kof98_desperation_move": ("kof98", "kof98-20261109-174328", 120.4, 126.9, 0.05),
     "kof98_team_eliminated": ("kof98", "kof98-20261109-174328", 201.6, 208.6, 0.05),
     "kof97_player2_dm": ("kof97", "kof97-20261109-131539", 285.6, 296.0, 0.07),
+    "kof94_desperation_move": ("kof94", "kof94-20261211-151534", 97.4, 105.4, 0.07),
+    "kof95_desperation_move": ("kof95", "kof95-20261211-155017", 88.4, 97.0, 0.07),
+    "kof96_super_desperation_move": ("kof96", "kof96-20261211-230637", 82.4, 90.8, 0.07),
+    "kof99_super_desperation_move": ("kof99", "kof99-20261211-235602", 156.4, 165.4, 0.07),
+    "kof2000_counter_mode": ("kof2000", "kof2000-20261213-111813", 126.6, 135.0, 0.07),
+    "kof2001_four_fighters": ("kof2001", "kof2001-20261212-114323", 245.4, 254.4, 0.07),
+    "kof2002_desperation_move": ("kof2002", "kof2002-20261212-115020", 58.6, 66.2, 0.07),
+    "kof2003_leader_super": ("kof2003", "kof2003-20261213-192512", 81.6, 90.4, 0.07),
     "metal_slug_3_boss": ("mslug3", "mslug3-20261107-004854", 283.0, 292.6, 0.07, True),
     "metal_slug_3_mission_complete": ("mslug3", "mslug3-20261107-004854", 387.6, 403.6, 0.1, True),
 }
 # the pictures of the games: the second of the demo shown, for the games where the usual one shows too little
 SHOWN = 45.0
 AT = {key: 30.0 for key in ("mslug", "mslug2", "mslug3", "mslug4", "mslug5", "mslugx")}
+AT.update({"kof94": 26.0, "kof2001": 26.0,       # before the demo's first K.O.: these two name the fighter in the ring apart
+           "kof96": 52.0})                         # past FIGHT !, which veils the screen at the usual second
 
 
 def hd_output():
@@ -139,14 +150,14 @@ def film(name):
     lead = t0 - 6.0                                       # the screen drawn a little before, its effects under way
     times = sorted({round(r[0], 3) for r in rows if r[0] < lead} | {round(k * 0.1, 3) for k in range(int(lead * 10))})
     times += [round(lead + k * 0.01, 3) for k in range(int((t1 - lead) * 100) + 2)]
-    i, frames, nxt, drawn = 0, [], t0, not tally
+    i, frames, nxt, drawn, due = 0, [], t0, not tally, 0.0
     for t in times:
         clock[0] = t
         while i < len(rows) and rows[i][0] <= t + 1e-9:
-            _, key, value = rows[i]
+            at, key, value = rows[i]
             i += 1
             if key != "_end":
-                eng.state.update(key, value, t)
+                eng.state.update(key, value, t, at=at)   # the stick keeps the time it was read / garde son heure de lecture
         for k, spec in tag.items():
             v = resolve_value(spec, eng.state.values)
             if v is not None and eng.state.values.get(k) != v:
@@ -157,7 +168,11 @@ def film(name):
                     eng.state.update(k, v, t, quiet=True)
         frame = eng.step(t)
         scene = getattr(out.hd_view, "mslug", None)
-        if t >= lead or not drawn:                        # once at the start for a tally: the scene is made at its first picture
+        # a fight is drawn from its start, ten times a second: the side each fighter faces is learnt as a round starts
+        # / un combat est dessiné depuis son début : le sens de chaque combattant s'apprend au début d'un round
+        early = not tally and t >= due - 1e-9
+        if t >= lead or not drawn or early:               # once at the start for a tally: the scene is made at its first picture
+            due = t + 0.1
             out.hd_next = 0.0
             out.send(frame)
             drawn = True

@@ -20,7 +20,7 @@ Live score, lives, credits and game events from MAME and RetroArch games, shown 
 - Ready-made scenes for Metal Slug 1 to 5 and X, the 57 Neo Geo fighting games, ninety-seven Neo Geo games done one by one and every other Neo Geo game by genre, every Capcom CPS1, CPS2 and CPS3 game (34 fighting games and fifty games done one by one, from Final Fight to 1944), every Cave game (37 games, DoDonPachi, Dai-Ou-Jou, Ketsui, Espgaluda, Mushihime-sama, Deathsmiles, Akai Katana...), After Burner II, Sonic 1 and 2.
 - HD scenes with animated backgrounds that follow the game's mission, and an effect for every event (hits, combos, K.O., weapons, bombs, coins...). The fights are drawn on black, where the names, the gauges and the moves read from afar, and a box of the window brings back the stages that follow the game's.
 - The game's logo when it starts (your LaunchBox Clear Logo, or the logo RetroBat's scraper downloaded). With nobody playing, the fighting games wait for a coin. Insert one and it drops into the slot, the credits roll, then PRESS START.
-- In the Neo Geo fighting games, each fighter's special moves show under the name and light up when done at the stick, and FIGHT ! comes with the game's own call. In The King of Fighters '97, '98 and 2002 the panel under a player's name lists every move of his fighter, and his desperation moves come forward when one can come out.
+- In the Neo Geo fighting games, each fighter's special moves show under the name and light up when done at the stick, and FIGHT ! comes with the game's own call. In The King of Fighters '94 to 2003 the panel under a player's name lists every move of his fighter, with the gauge of each game, and his desperation moves come forward when one can come out.
 - An achievement unlocked on RetroAchievements is announced across the marquee and on the LED panel, with its points and how many are left in the game ([RetroAchievements](https://github.com/Byoyoyo/ArcadeDMD/wiki/RetroAchievements)).
 - A robot lets the Neo Geo games play by themselves in RetroArch and records them, so that every game file is checked against a real game (`robot.bat`). The cabinet's LEDs can follow the game through HyperHDR.
 - Everything is drawn by the program. Your own pictures can replace some drawings ([Your Own Pictures](https://github.com/Byoyoyo/ArcadeDMD/wiki/Your-Own-Pictures)).
@@ -38,18 +38,19 @@ ArcadeDMD runs near the clock. A click on its icon opens its window, with seven 
 
 Every game has a scene, but these were tuned on a real cabinet, round after round, with videos, photos, logs of the games and, since 1.33, one game recorded whole (the values read, the game's memory, its screenshots, see [Recording a Game](https://github.com/Byoyoyo/ArcadeDMD/wiki/Recording-a-Game)), until the marquee follows the game to the moment. The games finished in 1.33, checked frame by frame against a recorded game, are The King of Fighters '98, the six Neo Geo Metal Slug games, Windjammers and Puzzle Bobble 2.
 
-- **The King of Fighters '98.** The select screen showing the picks. Under each player, every move of his fighter with its command, the arrows lighting up as the stick does them, the desperation moves coming forward when one can come out, RATÉ, DM ! and SDM !, the power gauge, the stocks and MAX as the game shows them. The fights on black, or on its nine stages drawn after the game's places and changing with the rounds as the game does. ROUND, FIGHT !, K.O., WIN, PERFECT, the next fighter entering, the team eliminated, and the matches won between two humans. See [Fighting Games](https://github.com/Byoyoyo/ArcadeDMD/wiki/Fighting-Games).
+- **The King of Fighters '98.** The select screen showing the picks. Under each player, every move of his fighter with its command, the arrows lighting up as the stick does them and turning to the side he faces, the desperation moves coming forward when one can come out, RATÉ, DM ! and SDM !, the power gauge, the stocks and MAX as the game shows them. The buttons pressed scroll on a line under the name, and a player alone has his stick and his buttons in the middle. The fights on black, or on its nine stages drawn after the game's places and changing with the rounds as the game does. ROUND, FIGHT !, K.O., WIN, PERFECT, the next fighter entering, the team eliminated, and the matches won between two humans. See [Fighting Games](https://github.com/Byoyoyo/ArcadeDMD/wiki/Fighting-Games).
 - **Metal Slug 1 to 5 and X.** All six, each tuned on one game recorded whole (1.33). The soldier chosen (Marco, Tarma, Eri, Fio...) beside J1 / J2, his weapon and ammo, the laser as a held beam, the bombs and the grenade that blows up when the game's does, the vehicles of each player (the tank, the camel, the Slugnoid, the Slug Flyer, the Slug Mariner, the Slug Gunner...) with their energy and shells, the lives as the game writes them, the prisoners freed, the lives of every enemy on screen, the boss of mission 1 of each game with WARNING, its name and its life bar (Tetsuyuki, The Keesi II, Iron Nokana MKII, Huge Hermit, Brave Guerrier, Metal Rear), BOSS DESTROYED and MISSION COMPLETE at the game's moment, the end of a mission told in two screens (the score minute by minute, then the report and its rank), the backdrops of each mission, the credits with the coin dropping in. The bosses of the later missions are recognised by their life and named after the game's list, to confirm in play.
 - **Windjammers.** The game's court as a live map, the disc and the two players where the game puts them, read at every frame, the lobs, a super charging in a ring of flames then SUPER ! with the shot's name, the goals pushing the whole image into the wall, the sets and the match, the players named as in the game, the coins counted even when pressed very fast.
 - **Puzzle Bobble and Puzzle Bobble 2.** Both scores, the bubble in the launcher and the next one in their colours, the arrow turning as the game's, each bubble shot leaving in its direction, the round, the VS matches and the rounds won.
 - **DoDonPachi.** The score with the continues, the hit counter, the ship and its type, six stages drawn after the maps of the game, and the boss of each stage with its life read in the game, falling when it runs out.
+- **The King of Fighters '94 to 2003.** The nine other games were learned from games recorded whole, each with its own rules. The POW gauge, MAXIMUM and the red life of '94 to '96, the stocks and the strikers of '99 and 2000, Counter Mode and Armor Mode in 2000, the teams of one to four fighters of 2001, MAX in 2002, the tags and the Leader Super of 2003. A desperation move is announced when the game itself says it came out.
 - **Learned on a cabinet too.** Twinkle Star Sprites (its own scene, the hearts and chains), The King of Fighters 2002 and Fatal Fury (their select screens, rounds and teams read from recorded games), Marvel vs. Capcom, X-Men vs. Street Fighter, Marvel Super Heroes vs. Street Fighter, X-Men: Children of the Atom and Hyper Street Fighter II (scores, credits, the POWER gauge, the partners), Strikers 1945 Plus, Giga Wing and Mercs (scores, timer, SUPER SHOT).
 
 The other games read the addresses of the cheat databases and of RetroAchievements, which still have to be confirmed in game. [PROGRESS.md](PROGRESS.md) says where each one stands.
 
 ## The games in pictures
 
-The 155 Neo Geo games below, each on the HD marquee and, under it, on the 128 x 32 LED panel. Both are drawn by ArcadeDMD itself. The fighting games and the Metal Slug games are shown as version 1.41 draws them, the others with the game files of version 1.39. Each family can be folded.
+The 155 Neo Geo games below, each on the HD marquee and, under it, on the 128 x 32 LED panel. Both are drawn by ArcadeDMD itself. The fighting games and the Metal Slug games are shown as version 1.41 draws them, the ten King of Fighters as version 1.42 does, each with a film of a game recorded on a cabinet under it, the others with the game files of version 1.39. Each family can be folded.
 
 <details open>
 <summary><b>Neo Geo fighting games</b> (54)</summary>
@@ -198,45 +199,65 @@ The 155 Neo Geo games below, each on the HD marquee and, under it, on the 128 x 
 
 ![SNK vs. Capcom, the HD marquee and the LED panel](wiki/images/games/svc.jpg)
 
-**The King of Fighters '94** (`kof94`). Life bars, timer, 26 fighters named, their moves under the name, moves recognised at the stick, 9 stages, gauge.
+**The King of Fighters '94** (`kof94`). Life bars, timer, 26 fighters named, every move under the name, the POW gauge with MAXIMUM and the red life, moves recognised at the stick, 9 stages.
 
 ![The King of Fighters '94, the HD marquee and the LED panel](wiki/images/games/kof94.jpg)
 
-**The King of Fighters '95** (`kof95`). Life bars, timer, 26 fighters named, their moves under the name, moves recognised at the stick, 9 stages, gauge.
+![The King of Fighters '94, a desperation move with the red life, from a game recorded on a cabinet](wiki/images/kof94_desperation_move.gif)
+
+**The King of Fighters '95** (`kof95`). Life bars, timer, 26 fighters named, every move under the name, the POW gauge with MAXIMUM and the red life, moves recognised at the stick, 9 stages.
 
 ![The King of Fighters '95, the HD marquee and the LED panel](wiki/images/games/kof95.jpg)
 
-**The King of Fighters '96** (`kof96`). Life bars, timer, 29 fighters named, their moves under the name, moves recognised at the stick, 9 stages, gauge.
+![The King of Fighters '95, a desperation move with the red life, then the K.O.](wiki/images/kof95_desperation_move.gif)
+
+**The King of Fighters '96** (`kof96`). Life bars, timer, 29 fighters named, every move under the name, the POW gauge with MAXIMUM and the red life, DM ! and SDM !, moves recognised at the stick, 9 stages.
 
 ![The King of Fighters '96, the HD marquee and the LED panel](wiki/images/games/kof96.jpg)
 
-**The King of Fighters '97** (`kof97`). Life bars, timer, 32 fighters named, desperation moves under the gauge, moves recognised at the stick, 6 stages.
+![The King of Fighters '96, SDM ! with MAXIMUM and the red life at once](wiki/images/kof96_super_desperation_move.gif)
+
+**The King of Fighters '97** (`kof97`). Life bars, timer, 32 fighters named, every move under the name, the stocks and the Extra gauge, moves recognised at the stick, 6 stages.
 
 ![The King of Fighters '97, the HD marquee and the LED panel](wiki/images/games/kof97.jpg)
 
-**The King of Fighters '98** (`kof98`). Life bars, timer, 38 fighters named, desperation moves under the gauge, moves recognised at the stick, 9 stages.
+![The King of Fighters '97, the second player's HOUOU KYAKU in the MAX of Extra](wiki/images/kof97_player2_dm.gif)
+
+**The King of Fighters '98** (`kof98`). Life bars, timer, 38 fighters named, every move under the name, the stocks and the Extra gauge, moves recognised at the stick, 9 stages.
 
 ![The King of Fighters '98, the HD marquee and the LED panel](wiki/images/games/kof98.jpg)
 
-**The King of Fighters '99** (`kof99`). Life bars, timer, 34 fighters named, their moves under the name, moves recognised at the stick, 6 stages.
+![The King of Fighters '98, ROUND 1 and FIGHT !](wiki/images/kof98_round_start.gif)
+
+**The King of Fighters '99** (`kof99`). Life bars, timer, 34 fighters named, every move under the name, the stocks and the strikers left, moves recognised at the stick, 6 stages.
 
 ![The King of Fighters '99, the HD marquee and the LED panel](wiki/images/games/kof99.jpg)
 
-**The King of Fighters 2000** (`kof2000`). Life bars, timer, 36 fighters named, their moves under the name, moves recognised at the stick, 9 stages.
+![The King of Fighters '99, a stock and the red life, the stronger desperation move](wiki/images/kof99_super_desperation_move.gif)
+
+**The King of Fighters 2000** (`kof2000`). Life bars, timer, 36 fighters named, every move under the name, the stocks, the strikers left, Counter Mode and Armor Mode, moves recognised at the stick, 9 stages.
 
 ![The King of Fighters 2000, the HD marquee and the LED panel](wiki/images/games/kof2000.jpg)
 
-**The King of Fighters 2001** (`kof2001`). Life bars, timer, 42 fighters named, their moves under the name, moves recognised at the stick, 6 stages.
+![The King of Fighters 2000, Counter Mode and a desperation move in it](wiki/images/kof2000_counter_mode.gif)
+
+**The King of Fighters 2001** (`kof2001`). Life bars, timer, 42 fighters named, every move under the name, teams of one to four fighters, a stock for each striker, moves recognised at the stick, 6 stages.
 
 ![The King of Fighters 2001, the HD marquee and the LED panel](wiki/images/games/kof2001.jpg)
 
-**The King of Fighters 2002** (`kof2002`). Life bars, timer, 41 fighters named, desperation moves under the gauge, moves recognised at the stick, 7 stages, gauge.
+![The King of Fighters 2001, the fourth fighter of a team beaten and the match won](wiki/images/kof2001_four_fighters.gif)
+
+**The King of Fighters 2002** (`kof2002`). Life bars, timer, 41 fighters named, every move under the name, the stocks and MAX, moves recognised at the stick, 7 stages.
 
 ![The King of Fighters 2002, the HD marquee and the LED panel](wiki/images/games/kof2002.jpg)
 
-**The King of Fighters 2003** (`kof2003`). Timer, 37 fighters named, their moves under the name, moves recognised at the stick.
+![The King of Fighters 2002, a desperation move, the K.O. and PERFECT !](wiki/images/kof2002_desperation_move.gif)
+
+**The King of Fighters 2003** (`kof2003`). Life bars with RetroArch, timer, 37 fighters named, every move under the name, the stocks, the tags and the Leader Super, moves recognised at the stick.
 
 ![The King of Fighters 2003, the HD marquee and the LED panel](wiki/images/games/kof2003.jpg)
+
+![The King of Fighters 2003, the Leader Super of a team's leader](wiki/images/kof2003_leader_super.gif)
 
 **The Last Blade** (`lastblad`). Life bars, timer, 15 fighters named, their moves under the name, moves recognised at the stick, 9 stages.
 

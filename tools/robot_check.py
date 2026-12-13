@@ -615,6 +615,101 @@ check("Kabuki Klash: through the pointers",
       picked("kabukikl", p1_mode=1, p2_mode=0), (True, [(0x105094, 0x56), (0x105098, 0x56)]))
 check("a life counted as damage taken is left alone", picked("doubledr", p1_mode=1, p2_mode=0)[0], False)
 
+
+# The King of Fighters 2003 draws its bars from an object it places anew at each match, anywhere in a table of slots
+# (1.41: two games on the cabinet, the object at 0x105100 then at 0x107680): it is found by its name and by the bytes
+# it starts with, two smaller objects carrying the name too; its values are read where it is, and no longer once it is
+# gone / l'objet des barres de 2003, replacé à chaque match : trouvé par son nom et par son début, lu là où il est
+def object_reads():
+    import types
+    from dmd import retroarch as ra
+    from dmd.memvalues import game_values, value_span
+    with open(os.path.join(ROOT, "games", "kof2003.json"), encoding="utf-8") as f:
+        game = json.load(f)
+    lay = ra.layout_for(game, "kof2003")
+
+    class Memory:
+        last_reply = ""
+
+        def __init__(self):
+            self.cpu = bytearray(lay.size)
+
+        def put(self, addr, data):
+            self.cpu[addr - lay.base:addr - lay.base + len(data)] = data
+
+        def read(self, off, n, verb="READ_CORE_RAM"):
+            return bytes(swap16(bytes(self.cpu)))[off:off + n]
+
+        def read_many(self, reqs, window=24, verb="READ_CORE_RAM"):
+            return {off: self.read(off, n) for off, n in reqs}
+
+    def gauge(mem, slot, routine, stocks):
+        mem.put(slot, bytes.fromhex(routine))
+        mem.put(slot + 0x10, b"GAUGE   ")
+        mem.put(slot + 0x2C, bytes(stocks))
+        mem.put(slot + 0x141, b"\x70")
+        mem.put(slot + 0x161, b"\x38")
+
+    def fighters(mem, slots, cpu1=False):
+        """The six objects of the fighters, at these slots: (player, number of the fighter), in any order.
+        / Les six objets des combattants, dans ces cases, dans n'importe quel ordre."""
+        for slot, (player, number) in slots.items():
+            mem.put(slot + 0x10, b"FIGHTER ")
+            mem.put(slot + 0x1C, bytes((0, (8 if cpu1 else 1) if player == 1 else 2, 0, number)))
+            mem.put(slot + 0x0F, b"\x02" if player == 1 else b"\x00")     # player 1's face right, player 2's left
+
+    values = game_values(game, "kof2003")
+    defs = {n: d for n, d in values.items() if isinstance(d, dict) and value_span(d) and lay.contains(*value_span(d))}
+    s = {"objs": {n: {"spec": sp, "at": None, "names": set()} for n, sp in ra.object_specs(game).items()},
+         "obj_values": values, "obj_try": 0.0, "layout": lay, "defs": defs, "clusters": ra.make_clusters(defs), "last": {}}
+    me = types.SimpleNamespace(client=Memory(), log=lambda text: None)
+    out = []
+
+    def read(now):
+        ra.RetroArchSource._object_tick(me, s, now)
+        vals = ra.read_values(me.client, lay, s["defs"], s["clusters"], batch=True)
+        ra.RetroArchSource._object_check(me, s, vals)
+        s["last"].update(vals)
+        hp = [None if vals.get(k) is None else round(vals[k]) for k in ("_p1_hp0", "_p2_hp0")]
+        # (the two before the last: a mark left among the values, and whether the reading tells the value, None once
+        # the object is gone, so that it is forgotten; the last: three of the fighters' objects and the side two face)
+        o = s["objs"]
+        out.append((o["gauge"]["at"], vals.get("_stock"), vals.get("_stock_p2"), hp[0], hp[1],
+                    any(k.startswith("__object") for k in vals), "_stock" in vals,
+                    (o["p1a"]["at"], o["p2a"]["at"], o["p2b"]["at"], vals.get("_p1_dir0"), vals.get("_p2_dir0"))))
+
+    # both teams field the fighter 7 first, and the table does not follow the order of the teams
+    # / les deux équipes alignent le combattant 7 en premier, et la table ne suit pas l'ordre des équipes
+    me.client.put(0x107D12, bytes((7, 4, 9, 7, 27, 28)))
+    table = {0x101080: (1, 4), 0x101380: (2, 7), 0x101680: (1, 7), 0x101B00: (2, 28), 0x101E00: (1, 9), 0x102100: (2, 27)}
+    gauge(me.client, 0x100900, "0001F958", (9, 9))          # a smaller object with the same name / un petit, même nom
+    fighters(me.client, table)                              # the teams come in: their numbers are not read yet
+    read(1.0)
+    gauge(me.client, 0x107680, "0001F07A", (3, 2))          # the match starts / le match commence
+    read(1.5)                                               # looked for once a second / cherché une fois par seconde
+    read(2.5)
+    me.client.put(0x107680 + 0x2C, bytes((1, 0)))
+    me.client.put(0x101680 + 0x0F, b"\x00")                 # player 1's first fighter turns round / se retourne
+    read(2.6)
+    me.client.put(0x107680, bytes(0x180))                   # the match is over / le match est fini
+    for slot in table:
+        me.client.put(slot, bytes(0x180))
+    read(3.0)
+    gauge(me.client, 0x105100, "0001F07A", (3, 3))          # the next one, elsewhere, the computer on player 1's side:
+    fighters(me.client, {a + 0x180: v for a, v in table.items()}, cpu1=True)   # two objects fit player 2's first fighter
+    read(5.0)                                               # and none player 1's / deux objets conviennent, aucun
+    return out
+
+
+F1, F2, F3 = 0x101680, 0x101380, 0x102100
+check("The King of Fighters 2003: the objects of its bars and of its fighters, found where the game places them and read there",
+      object_reads(),
+      [(None, None, None, None, None, False, False, (None, None, None, None, None)),
+       (None, None, None, None, None, False, False, (None, None, None, None, None)),
+       (0x107680, 3, 2, 100, 50, False, True, (F1, F2, F3, 2, 0)), (0x107680, 1, 0, 100, 50, False, True, (F1, F2, F3, 0, 0)),
+       (None, None, None, None, None, False, True, (None, None, None, None, None)),
+       (0x105100, 3, 3, 100, 50, False, True, (None, None, F3 + 0x180, None, None))])
+
 TOP.cleanup()
 if FAILS:
     print("\n".join(FAILS))

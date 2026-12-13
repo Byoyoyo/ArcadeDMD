@@ -1,4 +1,4 @@
-Chacun des 57 jeux de combat Neo Geo a son propre fichier dans `games\`, variantes officielles comprises, et les 34 jeux de combat Capcom aussi. The King of Fighters '98 a été réglé round après round sur une vraie borne, à partir de parties enregistrées, de même que '97 et 2002 dans la 1.33.1.
+Chacun des 57 jeux de combat Neo Geo a son propre fichier dans `games\`, variantes officielles comprises, et les 34 jeux de combat Capcom aussi. The King of Fighters '98 a été réglé round après round sur une vraie borne, à partir de parties enregistrées, de même que '97 et 2002 dans la 1.33.1, puis les sept autres King of Fighters, de '94 à 2003, dans la 1.42.
 
 ![ROUND 1 et FIGHT ! dans The King of Fighters '98](images/kof98_round_start.gif)
 
@@ -9,8 +9,8 @@ Chacun des 57 jeux de combat Neo Geo a son propre fichier dans `games\`, variant
 - Les rounds gagnés en étoiles dorées sous les barres de vie, lus dans le jeu ou comptés d'après les K.O. dans tous les jeux à un combattant. Un match gagné dit combien de rounds à combien.
 - K.O. en grosses lettres rouges du côté du perdant et WIN en or du côté du gagnant, DOUBLE K.O., TIME UP, PERFECT, des confettis pour le gagnant.
 - ROUND 2, ROUND 3... quand le jeu lance le round, et FIGHT ! avec le FIGHT, le GO ou le EN GARDE du jeu (au départ de son chrono dans les jeux où cette annonce n'est pas encore lue).
-- Le combattant suivant de King of Fighters qui entre une fois le K.O. passé, et quand une équipe perd son troisième combattant, P1 WINS et l'équipe éliminée.
-- Depuis la 1.41 les combats sont dessinés sur fond noir. Dans The King of Fighters '97, '98 et 2002 le logo du jeu passe en petit sur la rangée du haut et le panneau sous le nom d'un joueur liste tous les coups de son combattant (voir le carnet de coups plus bas).
+- Le combattant suivant de King of Fighters qui entre une fois le K.O. passé, et quand une équipe perd son dernier combattant, P1 WINS et l'équipe éliminée. The King of Fighters 2001 va jusqu'au dernier des un à quatre combattants qu'une équipe aligne.
+- Depuis la 1.41 les combats sont dessinés sur fond noir. Dans The King of Fighters '94 à 2003 le logo du jeu passe en petit sur la rangée du haut et le panneau sous le nom d'un joueur liste tous les coups de son combattant (voir le carnet de coups plus bas).
 - **Dessiner un décor derrière les combats**, dans l'onglet Écrans de la fenêtre, remet le décor qui suit celui du jeu, dans The King of Fighters '96 à 2000, Rage of the Dragons, Garou, Samurai Shodown II à IV, les Street Fighter et d'autres (voir [[Marquee HD]] pour la liste des décors). Les neuf décors de The King of Fighters '98 sont dessinés d'après les lieux du jeu et changent avec les rounds comme dans le jeu.
 - Quand personne ne joue, l'écran des pièces (voir [[Utilisation]]).
 
@@ -32,11 +32,61 @@ Sous le nom de chaque joueur humain, un panneau.
 ### Le carnet de coups, sans le décor (1.41)
 
 - Le panneau garde le badge, la jauge et les touches appuyées sur son bord du haut. Dessous, chaque coup spécial du combattant est une carte, son nom au-dessus de ses flèches et de ses boutons. Une carte s'allume flèche après flèche quand le stick fait le mouvement. C'est le stick qui est lu là, pas la sortie du coup.
-- Les coups désespérés sont à côté des coups spéciaux, pâles tant qu'aucun ne peut sortir. Ils s'allument alors dans des cadres dorés et deviennent plus larges et plus gros.
-- Un joueur seul a ses coups désespérés du côté sans joueur, plus gros encore quand l'un d'eux peut sortir. L'équipe adverse passe en petit à côté de son nom et PRESS START en petit sur la rangée du haut.
-- À deux joueurs, les coups désespérés s'élargissent tant que les coups spéciaux à côté gardent des flèches lisibles. Un combattant qui a sept ou huit coups spéciaux les garde tels quels, et ses coups désespérés s'élargissent moins ou ne font que s'allumer.
+- Les coups désespérés sont à côté des coups spéciaux, pâles tant qu'aucun ne peut sortir.
+- Un joueur seul a ses coups désespérés du côté sans joueur, dans un cadre doré et plus gros quand l'un d'eux peut sortir. L'équipe adverse passe en petit à côté de son nom et PRESS START en petit sur la rangée du haut.
+- À deux joueurs, les coups désespérés qui peuvent sortir grossissent, sans cadre, leur nom en doré, sur la hauteur du panneau (1.42). Les coups spéciaux rapetissent à côté pendant ce temps, tant que leurs flèches restent lisibles, puis reprennent leur place.
 - Les cartes prennent une, deux ou trois colonnes, selon ce qui laisse les plus grosses flèches et les plus grosses lettres. Quand les noms sont longs, une carte met son nom et sa commande sur une ligne. Un nom n'est coupé que si le garder entier laisserait des flèches trop petites.
 - **Lister tous les coups du combattant sous son nom**, dans l'onglet Écrans de la fenêtre, décoché, rend les seuls coups désespérés, en plus gros, avec PRESS START en grand du côté sans joueur.
+
+### L'écran de combat serré (1.42)
+
+Avec le carnet de coups, l'écran de combat des King of Fighters est plus serré.
+
+- Les listes vont jusqu'aux bords de l'écran. Le haut de l'écran est plus petit, avec les scores, les barres de vie sur toute leur largeur, le chrono et les noms.
+- Sous chaque nom, une ligne fait défiler les touches pressées, la plus récente en dernier.
+- Les crédits et les matchs gagnés sont entre les deux listes, le haut des crédits au niveau du haut des listes.
+- Un joueur seul a son stick et ses quatre boutons au milieu, sous les crédits. La boule penche là où le stick est poussé, un bouton s'allume tant qu'il est tenu, et l'ensemble s'assombrit après quelques secondes sans y toucher.
+- ROUND, FIGHT !, PERFECT ! et le vainqueur sont plus gros, au milieu de tout l'écran, sur un voile léger.
+- Le nom d'un coup désespéré passe par-dessus les listes, puis rejoint la barre du joueur.
+- **Donner toute la largeur à cette liste, avec un haut d'écran plus petit**, dans l'onglet Écrans de la fenêtre, décoché, rend l'écran de la 1.41.
+
+### Chaque King of Fighters et sa jauge (1.42)
+
+Les sept autres jeux ont été appris sur des parties enregistrées en entier sur une borne. Chaque panneau suit les règles de son jeu.
+
+| Jeu | Ce que montre le panneau | Un coup désespéré |
+|---|---|---|
+| '94, '95 | la jauge POW, MAXIMUM tant qu'elle est pleine, VIE ROUGE tant que la barre clignote | à MAXIMUM, ou avec la vie rouge |
+| '96 | la même jauge | pareil, et SDM ! avec MAXIMUM et la vie rouge ensemble |
+| '97, '98 | les stocks en Advanced, la jauge et MAXIMUM avec son chrono en Extra | un stock en Advanced, MAXIMUM ou la vie rouge en Extra |
+| '99 | un carré par stock, trois au plus, et les strikers restants | un stock, et SDM ! avec la vie rouge |
+| 2000 | les stocks, les strikers restants, COUNTER MODE et ARMOR MODE avec leur chrono | un stock, et SDM ! avec trois stocks |
+| 2001 | un stock, et un de plus par striker de l'équipe | un stock, et SDM ! avec deux stocks |
+| 2002 | les stocks, le MAX par B+C et son chrono | un stock, gratuit en MAX, et SDM ! en MAX avec un stock |
+| 2003 | trois stocks, les trois combattants de l'équipe | un stock, et le Leader Super avec deux stocks, pour le seul chef de l'équipe |
+
+- Un coup désespéré est annoncé quand le jeu lui-même dit qu'il est sorti, là où le jeu le dit. Ailleurs, c'est le stock qui part qui le dit.
+- Pour les coups appris sur une borne, le nom est celui que donne le jeu, pas celui auquel ressemble le geste du stick.
+- Les flèches des listes se tournent du côté où regarde le combattant, lu dans le jeu, et un geste n'est lu que dans ce sens.
+- The King of Fighters 2003 est un seul long combat où les combattants d'une équipe se relaient. Le marquee dit K.O. seul tant qu'une équipe n'a pas perdu ses trois combattants. Ses barres et ses stocks sont lus avec RetroArch, pas encore avec MAME.
+- Dans The King of Fighters 2003 le chef d'une équipe a son Leader Super sous ses coups désespérés, en bleu avec une pastille LEADER et un carré par stock demandé. Il est annoncé LEADER SUPER quand deux stocks partent d'un coup.
+- Counter Mode et Armor Mode de The King of Fighters '99 ne sont pas encore affichés.
+
+![The King of Fighters '94, un coup désespéré avec la vie rouge, d'après une partie enregistrée sur une borne](images/kof94_desperation_move.gif)
+
+![The King of Fighters '95, un coup désespéré avec la vie rouge, puis le K.O.](images/kof95_desperation_move.gif)
+
+![The King of Fighters '96, SDM ! avec MAXIMUM et la vie rouge ensemble](images/kof96_super_desperation_move.gif)
+
+![The King of Fighters '99, un stock et la vie rouge, le coup désespéré plus fort](images/kof99_super_desperation_move.gif)
+
+![The King of Fighters 2000, le Counter Mode et un coup désespéré pendant qu'il dure](images/kof2000_counter_mode.gif)
+
+![The King of Fighters 2001, le quatrième combattant d'une équipe battu et le match gagné](images/kof2001_four_fighters.gif)
+
+![The King of Fighters 2002, un coup désespéré, le K.O. et PERFECT !](images/kof2002_desperation_move.gif)
+
+![The King of Fighters 2003, le Leader Super du chef d'une équipe](images/kof2003_leader_super.gif)
 
 ## Le panneau des coups des autres jeux de combat
 
@@ -122,7 +172,7 @@ Quand une barre de vie, un chrono ou un nom ne colle pas à l'écran, lance `tes
 | The King of Fighters 2000 | `kof2000.json` | oui | oui | oui (36) | oui | oui | - (le jeu n'a pas de score) |
 | The King of Fighters 2001 | `kof2001.json` | oui | oui | oui (42) | oui | oui | supposé, à vérifier |
 | The King of Fighters 2002 | `kof2002.json` | oui | oui | oui (41) | oui | oui | supposé, à vérifier |
-| The King of Fighters 2003 | `kof2003.json` | - | oui | oui (37) | oui | - | RetroAchievements, à vérifier |
+| The King of Fighters 2003 | `kof2003.json` | oui, avec RetroArch | oui | oui (37) | oui | - | RetroAchievements, à vérifier |
 | The King of Fighters 2003 (Japan, JAMMA PCB) | `kf2k3pcb.json` | - | oui | - | - | - | à apprendre |
 | The Last Blade | `lastblad.json` | oui | oui | oui (15) | oui | oui | RetroAchievements, à vérifier |
 | The Last Blade 2 | `lastbld2.json` | oui | oui | oui (20) | oui | oui | RetroAchievements, à vérifier |
