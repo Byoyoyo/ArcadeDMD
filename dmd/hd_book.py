@@ -252,17 +252,20 @@ def _leader_lines(moves, side, rows, lead, ready, now):
     return out
 
 
-def _pill(hd, screen, moves, x, y, ready, need, size):
-    """CHEF and a square for each stock the move takes, blue once they are there. Returns its width.
-    / CHEF et un carré par stock que le coup prend, bleu quand ils sont là. Renvoie sa largeur."""
+def _pill(hd, screen, moves, x, y, ready, need, size, word=True):
+    """CHEF and a square for each stock the move takes, blue once they are there. Returns its width. word: False
+    leaves the squares alone, beside a name that takes the line.
+    / CHEF et un carré par stock que le coup prend, bleu quand ils sont là. Renvoie sa largeur. word : False ne garde
+    que les carrés, à côté d'un nom qui prend la ligne."""
     S = hd.S
     col = LEADER if ready else LEAD_PALE
-    t = hd.text(tr("CHEF", "LEADER"), "black", size, (10, 14, 28) if ready else col, glow=0)
+    t = hd.text(tr("CHEF", "LEADER"), "black", size, (10, 14, 28) if ready else col, glow=0) if word else {"w": -S(4)}
     q = max(4, int(size * 0.62))
     w, h = int(t["w"] + S(16) + need * (q + S(4))), int(size * 1.5)
     fill = (*col, 255) if ready else (10, 14, 28, 200)
     screen.blit(_plate(moves, hd, w, h, col, h // 2, fill=fill), (int(x), int(y - h / 2)))
-    hd.put(screen, t, x + S(8), y, "left", "middle")
+    if word:
+        hd.put(screen, t, x + S(8), y, "left", "middle")
     for i in range(need):
         qx = int(x + S(12) + t["w"] + i * (q + S(4)))
         rect = (qx, int(y - q / 2), q, q)
@@ -296,12 +299,16 @@ def _cards(hd, screen, moves, lines, avail, maxed, names, xa, xb, top, bottom, n
         else:
             col = (GOLD if maxed or lit else CREAM) if avail else PALE
         pill = S(86) if lead and not tag else 0
-        nm, size = _name(hd, nm, nf, int(xb - xa) - (S(70) if tag else S(18)) - pill, S(12))
+        full, word = nm, True
+        nm, size = _name(hd, full, nf, int(xb - xa) - (S(70) if tag else S(18)) - pill, S(12))
+        if pill and nm != full:                                   # a long name: the pill keeps its squares and drops its
+            word, pill = False, S(46)                             # word / un nom long : la pastille garde ses carrés seuls
+            nm, size = _name(hd, full, nf, int(xb - xa) - S(18) - pill, S(12))
         w = hd.put(screen, hd.text(nm, "xbold", size, col, glow=0.3 if can else 0), x, y + ch * 0.28, "left", "middle")
         if tag:
             hd.put(screen, hd.text(tag, "black", S(18), tcol, glow=0.4), x + w + S(10), y + ch * 0.28, "left", "middle")
         elif lead:
-            _pill(hd, screen, moves, x + w + S(10), y + ch * 0.28, can, moves.leader_need, S(13))
+            _pill(hd, screen, moves, x + w + S(10), y + ch * 0.28, can, moves.leader_need, S(13), word=word)
         slots = len(steps) + sum(len(g) for g in groups)
         r, sp = _fit(hd, slots, len(groups), xb - xa - S(18),
                      min(int(_lerp(S(11), S(17), k)), int(ch * (0.23 if tight else 0.27))), S(7))
