@@ -142,7 +142,7 @@ class DMShow:
         else:
             self.f.fx.flash((255, 255, 255), 0.8, 0.12)
         self.f.fx.shake(6, 0.3)
-        word = "LDM" if sdm == "leader" else "SDM" if sdm else "DM"
+        word = "LEADER SUPER" if sdm == "leader" else "SDM" if sdm else "DM"
         self.log(f"Combat, {side.upper()} {word} à l'écran : {move}" + (" (double)" if double else ""),
                  f"Fight, {side.upper()} {word} on screen: {move}" + (" (double)" if double else ""))
 

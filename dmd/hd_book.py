@@ -16,7 +16,8 @@ false dans les réglages du marquee rend le panneau des seuls coups désespéré
 """
 import math
 
-from .hd_moves import BTN_COL, CLASS, CREAM, GOLD, GREY, LEADER, MIRROR, MISS, _plate, arrow, button, draw_panel
+from .hd_moves import (BTN_COL, CLASS, CREAM, GOLD, GREY, LEADER, LEADER_KEY, MIRROR, MISS, _plate, arrow, button,
+                       draw_panel, leader_words)
 from .hd_specials import HOLD_COL, WHEN, _buttons, fighter_rows
 from .hd_stick import progress, steps_of
 from .i18n import tr
@@ -244,6 +245,8 @@ def _leader_lines(moves, side, rows, lead, ready, now):
     out = []
     for j, (nm, cmd, btn, when) in enumerate(lead):
         states, tag, tcol, mir = moves.row_states(side, len(rows) + j, len(cmd), now)
+        if tag == LEADER_KEY:                                     # in the words of the language / dans les mots de la langue
+            tag = leader_words()[2]
         if not ready and tag is None:
             states = ["dim"] * len(cmd)
         steps = [MIRROR[c] for c in cmd] if mir else list(cmd)
@@ -252,14 +255,21 @@ def _leader_lines(moves, side, rows, lead, ready, now):
     return out
 
 
+def _pill_w(hd, need, size, word=True):
+    """The width of the pill of a leader's move. / La largeur de la pastille d'un coup de chef."""
+    S = hd.S
+    w = hd.text(leader_words()[0], "black", size, LEADER, glow=0)["w"] if word else -S(4)
+    return int(w + S(16) + need * (max(4, int(size * 0.62)) + S(4)))
+
+
 def _pill(hd, screen, moves, x, y, ready, need, size, word=True):
-    """CHEF and a square for each stock the move takes, blue once they are there. Returns its width. word: False
+    """LEADER and a square for each stock the move takes, blue once they are there. Returns its width. word: False
     leaves the squares alone, beside a name that takes the line.
-    / CHEF et un carré par stock que le coup prend, bleu quand ils sont là. Renvoie sa largeur. word : False ne garde
-    que les carrés, à côté d'un nom qui prend la ligne."""
+    / LEADER et un carré par stock que le coup prend, bleu quand ils sont là. Renvoie sa largeur. word : False ne
+    garde que les carrés, à côté d'un nom qui prend la ligne."""
     S = hd.S
     col = LEADER if ready else LEAD_PALE
-    t = hd.text(tr("CHEF", "LEADER"), "black", size, (10, 14, 28) if ready else col, glow=0) if word else {"w": -S(4)}
+    t = hd.text(leader_words()[0], "black", size, (10, 14, 28) if ready else col, glow=0) if word else {"w": -S(4)}
     q = max(4, int(size * 0.62))
     w, h = int(t["w"] + S(16) + need * (q + S(4))), int(size * 1.5)
     fill = (*col, 255) if ready else (10, 14, 28, 200)
@@ -298,11 +308,14 @@ def _cards(hd, screen, moves, lines, avail, maxed, names, xa, xb, top, bottom, n
             col = (LEADER if lit else LEAD_NAME) if can else LEAD_PALE
         else:
             col = (GOLD if maxed or lit else CREAM) if avail else PALE
-        pill = S(86) if lead and not tag else 0
+        pill = _pill_w(hd, moves.leader_need, S(13)) + S(12) if lead and not tag else 0
+        troom = S(18) if not tag else S(70)                       # the word at the end of a leader's row is a longer one
+        if tag and lead:                                          # / le mot au bout de la ligne d'un chef est plus long
+            troom = max(troom, int(hd.text(tag, "black", S(18), tcol, glow=0.4)["w"]) + S(24))
         full, word = nm, True
-        nm, size = _name(hd, full, nf, int(xb - xa) - (S(70) if tag else S(18)) - pill, S(12))
+        nm, size = _name(hd, full, nf, int(xb - xa) - troom - pill, S(12))
         if pill and nm != full:                                   # a long name: the pill keeps its squares and drops its
-            word, pill = False, S(46)                             # word / un nom long : la pastille garde ses carrés seuls
+            word, pill = False, _pill_w(hd, moves.leader_need, S(13), word=False) + S(12)   # word / garde ses carrés seuls
             nm, size = _name(hd, full, nf, int(xb - xa) - S(18) - pill, S(12))
         w = hd.put(screen, hd.text(nm, "xbold", size, col, glow=0.3 if can else 0), x, y + ch * 0.28, "left", "middle")
         if tag:
@@ -339,7 +352,10 @@ def _plate_dm(hd, screen, moves, lines, avail, maxed, names, who, color, x0, x1,
     # the names take the room of the longest, no more, so a long command keeps big arrows
     # les noms prennent la place du plus long, pas plus, pour qu'une longue commande garde de grosses flèches
     nroom = min(S(280), max(_wide(hd, nm, nf) for nm, *_ in lines) + S(4))
-    tagw, fits = S(86) if not any(ln[7] for ln in lines) else S(104), []
+    tagw, fits = S(86), []
+    if any(ln[7] for ln in lines):                                # a leader's pill, or the word that takes its place
+        tagw = max(S(104), _pill_w(hd, moves.leader_need, S(15)) + S(14),
+                   int(hd.text(leader_words()[2], "black", S(24), LEADER, glow=0.4)["w"]) + S(14))
     for nm, steps, states, tag, tcol, groups, _, _ in lines:
         slots = len(steps) + sum(len(g) for g in groups)
         r, sp = _fit(hd, slots, len(groups), x1 - x0 - nroom - S(44) - tagw, min(int(_lerp(S(11), S(20), k)), int(ch * 0.42)), S(8))

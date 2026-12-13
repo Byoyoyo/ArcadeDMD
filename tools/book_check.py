@@ -349,6 +349,158 @@ def check_stocks():
     assert r is not None and r[2] == "SDM !" and r[1] == 1, f"kof2001: SDM ! with two stocks at once ({r})"
 
 
+def check_leader():
+    """The move of a team's leader (The King of Fighters 2003, a Leader Super): listed under his desperation moves
+    while he is in the ring, lit once the stocks it takes are there, absent for his teammates, and told when those
+    stocks go at once. On a recorded game the book of a player alone holds it for the leader and not for his teammate;
+    then every fighter of the game is drawn as the leader, alone and beside another player, with the stocks and
+    without: no name cut, the arrows still read.
+    / Le coup du chef d'équipe (Leader Super) : listé sous ses coups désespérés tant qu'il est dans le ring, allumé
+    quand ses stocks sont là, absent pour ses équipiers, annoncé quand ces stocks partent d'un coup. Puis chaque
+    combattant du jeu est dessiné en chef, seul et à deux : aucun nom coupé, des flèches encore lisibles."""
+    from dmd.hd_moves import LEADER_KEY, Moves, leader_words
+
+    class Quiet:
+        def log(self, *a):
+            pass
+
+    with open(os.path.join(ROOT, "games", "kof2003.json"), encoding="utf-8") as f:
+        g = json.load(f)
+    both = {"p1": True, "p2": True}
+    words = leader_words()
+    assert len(words) == 3 and all(isinstance(w, str) and w for w in words), "the words of a leader's move, in the language in use"
+    start = {"p1_char": "ROBERT", "p2_char": "JOE", "_pow": 0, "_pow_p2": 0, "_stock": 3, "_stock_p2": 3, "health": 60,
+             "health_p2": 60, "_p1_leader": 1, "_p2_leader": 0}
+    m, vals = Moves(Quiet()), dict(start)
+    m.update(vals, {}, 1.0, "k", g, both)
+    rows = m.rows(g, "ROBERT")
+    assert m.leader_need == 2 and len(rows) == 2, f"kof2003: a leader's move takes two stocks, apart from his two others ({rows})"
+    assert m.leads("p1", vals) and not m.leads("p2", vals), "kof2003: the leader is the fighter the game marks so"
+    assert len(m.leader_lines("p1", vals, g, "ROBERT")) == 2 and m.leader_lines("p2", vals, g, "JOE") == [], "his alone"
+    assert m.leader_ready("p1", vals) and not m.leader_ready("p1", dict(vals, _stock=1)), "kof2003: lit with its two stocks"
+    vals.update(_stock=1, _stock_p2=1)                            # two stocks at once, from the leader and from another
+    m.update(vals, {}, 1.2, "k", g, both)
+    r, other = m.sides["p1"].result, m.sides["p2"].result
+    assert r is not None and r[2] == LEADER_KEY and r[1] == len(rows), f"kof2003: two stocks at once tell the leader's move ({r})"
+    assert other is None or other[2] != LEADER_KEY, f"kof2003: not from a fighter who is not the leader ({other})"
+    m, vals = Moves(Quiet()), dict(start)
+    m.update(vals, {}, 1.0, "k", g, both)
+    vals.update(_stock=2)                                         # one stock: a desperation move, as before
+    m.update(vals, {}, 1.2, "k", g, both)
+    r = m.sides["p1"].result
+    assert r is None or r[2] != LEADER_KEY, f"kof2003: one stock gone is no leader's move ({r})"
+
+    # a recorded game, a player alone: Robert leads with three stocks, then with one; Joe, his teammate, has none
+    seen = []
+    real_plate, real_name, real_fit = hd_book._plate_dm, hd_book._name, hd_book._fit
+
+    def plate(hd, screen, moves, lines, *a, **k):
+        seen.append([(ln[7] or {}).get("ready") for ln in lines])
+        return real_plate(hd, screen, moves, lines, *a, **k)
+
+    hd_book._plate_dm = plate
+    try:
+        for stop, want, what in ((30.2, [None, None, True, True], "the leader with his stocks: his two moves, lit"),
+                                 (45.0, [None, None, False, False], "the leader with one stock: his two moves, pale"),
+                                 (70.0, [None, None], "his teammate: the desperation moves alone")):
+            del seen[:]
+            play("kof2003", "kof2003-20261213-110302.log", stop - 3.0, (stop,))
+            assert seen and seen[-1] == want, f"kof2003 at {stop} s, {what} ({seen[-1:]})"
+    finally:
+        hd_book._plate_dm = real_plate
+
+    # every fighter as the leader in the ring, on the screen of two recorded games / chaque combattant en chef
+    fighters = [n for n, v in g["moves"].items() if isinstance(v, list) and any(mv.get("leader") for mv in v)]
+    assert len(fighters) >= 30, f"kof2003: the fighters who have a leader's move ({len(fighters)})"
+    drawn = 0
+    for capture, until, sides in (("kof2003-20261213-110302.log", 30.2, ("p1",)), ("kof2003-20261212-175423.log", 53.0, ("p1", "p2"))):
+        clock, said, notes = [0.0], [], []
+        log = app.Logger(None, echo=False)
+        conf = dict(app.load_config(ROOT, log), retroarch={"enabled": False}, textfiles={"enabled": False})
+        out = PreviewOutput({"enabled": True, "x": 0, "y": 0, "width": W, "height": H, "mode": "always", "style": "hd",
+                             "logos": False}, said.append)
+        out.hd_view.clock = lambda: clock[0]
+        eng = app.Engine(ROOT, conf, [out], log, demo_game="kof2003")
+        eng.sim = None
+        eng.demo_until = None
+        _, rows = read_capture(os.path.join(CAPTURES, capture))
+        i, t = 0, 0.0
+        while t < until:
+            clock[0] = t
+            while i < len(rows) and rows[i][0] <= t + 1e-9:
+                _, name, value = rows[i]
+                i += 1
+                if name != "_end":
+                    eng.state.update(name, value, t)
+            if eng.derived:
+                for k, v in derive(eng.derived, eng.state.values).items():
+                    if eng.state.values.get(k) != v:
+                        eng.state.update(k, v, t, quiet=True)
+            frame = eng.step(t)
+            if t >= until - 2:
+                out.hd_next = 0.0
+                out.send(frame)
+            t += 0.08 if t >= until - 4 else 0.25
+        moves, ready, on = out.hd_view.fight.moves, [True], [False]
+        moves.leads = lambda side, vals: side in sides
+        moves.leader_ready = lambda side, vals: ready[0]
+
+        def name_(hd, text, *a, **k):
+            cut = real_name(hd, text, *a, **k)
+            if on[0]:
+                notes.append(("name", text, cut[0], cut[1]))
+            return cut
+
+        def fit(hd, *a, **k):
+            r = real_fit(hd, *a, **k)
+            if on[0]:
+                notes.append(("r", r[0]))
+            return r
+
+        def cards(hd, *a, **k):
+            on[0] = True
+            try:
+                return real_cards(hd, *a, **k)
+            finally:
+                on[0] = False
+
+        def plate2(hd, *a, **k):
+            on[0] = True
+            try:
+                return real_plate(hd, *a, **k)
+            finally:
+                on[0] = False
+
+        real_cards = hd_book._cards
+        hd_book._name, hd_book._fit, hd_book._cards, hd_book._plate_dm = name_, fit, cards, plate2
+        try:
+            for name in fighters:
+                for ready[0] in (True, False):
+                    del notes[:]
+                    for _ in range(6):                            # the cards settle in a third of a second
+                        clock[0] = t
+                        for side in sides:
+                            eng.state.update(side + "_char", name, t, quiet=True)
+                        out.hd_next = 0.0
+                        out.send(eng.step(t))
+                        assert out.hd_view is not None and out.hd_off is None, f"kof2003 {name}, leader: the HD screen gave up ({said[-1:]})"
+                        t += 0.08
+                    last = {}
+                    for n in notes:
+                        if n[0] == "name":
+                            last[n[1]] = n[2:]
+                    cut = [k for k, v in last.items() if v[0] != k]
+                    assert last and not cut, f"kof2003 {name}, leader, {len(sides)} player(s): a name cut ({cut})"
+                    small = min(n[1] for n in notes if n[0] == "r")
+                    assert small >= out.hd_view.S(9) and min(v[1] for v in last.values()) >= out.hd_view.S(12), \
+                        f"kof2003 {name}, leader, {len(sides)} player(s): too small to read ({small})"
+                    drawn += 1
+        finally:
+            hd_book._name, hd_book._fit, hd_book._cards, hd_book._plate_dm = real_name, real_fit, real_cards, real_plate
+            out.close()
+    return len(fighters), drawn
+
+
 def check_pad():
     """The stick panel of a player alone, over every answer of the game: DM !, RATÉ, and a desperation move whose whole
     motion was done that the game took nothing for, with neither word nor colour (it took the HD screen down in
@@ -396,6 +548,8 @@ def main():
     print("ok  gauge")
     check_stocks()
     print("ok  stocks")
+    n, drawn = check_leader()
+    print(f"ok  leader ({n} fighters with a leader's move, {drawn} books drawn)")
     check_pad()
     print("ok  pad")
     check_window()

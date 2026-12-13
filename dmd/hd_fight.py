@@ -27,7 +27,7 @@ from . import hd_stages
 from .hd_bg import Backdrop
 from .hd_fx import FX, Particle
 from .hd_dm import DMShow
-from .hd_moves import Moves
+from .hd_moves import LEADER_KEY, Moves, leader_words
 from .hd_specials import Specials
 from .hd_stick import Stick
 from .hd_themes15 import CPS_STAGES
@@ -929,7 +929,7 @@ class FightFX:
             self.dm.prepare([row[0] for row in self.moves.rows(game, vals.get(side + "_char"))]
                             + [row[0] for row in self.moves.leader_lines(side, vals, game, vals.get(side + "_char"))])
             r = self.moves.sides[side].result
-            if r is None or r[2] not in ("DM !", "SDM !", "LDM !"):
+            if r is None or r[2] not in ("DM !", "SDM !", LEADER_KEY):
                 continue
             seen = self.dm_seen.get(side)
             if seen is not None and seen[0] == r[0]:
@@ -945,11 +945,11 @@ class FightFX:
                 # move started as the time ran out, The King of Fighters 2000) / le round est fini : TIME UP et WIN gardent l'écran
             name = vals.get(side + "_char")
             rows = self.moves.rows(game, name)
-            if r[2] == "LDM !":                                       # the leader's move (trial) / le coup du chef (essai)
+            if r[2] == LEADER_KEY:                                    # the leader's own move / le coup du chef
                 lead = self.moves.leader_rows(game, name)
                 j = r[1] - len(rows)
                 self.dm.start(side, lead[j][0] if 0 <= j < len(lead) else "", name if isinstance(name, str) else "",
-                              "leader", now, kind="LEADER DESPERATION MOVE")
+                              "leader", now, kind=leader_words()[1])
                 continue
             move = rows[r[1]][0] if 0 <= r[1] < len(rows) else ""
             self.dm.start(side, move, name if isinstance(name, str) else "", r[2] == "SDM !", now)

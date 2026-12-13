@@ -19,6 +19,15 @@ from .i18n import tr
 
 GOLD = (255, 214, 120)
 LEADER = (120, 178, 255)          # the move of a team's leader, as the blue bar the game draws him / le coup du chef
+LEADER_KEY = "LEADER !"      # in a result: the move of a team's leader came out, written in the words of leader_words()
+
+
+def leader_words():
+    """The words of a leader's move in the language in use: on its pill, over its name when it comes out, at the end of
+    its row. The game calls it a Leader Super, and so do both languages for now; a language with a word of its own has
+    it here. / Les mots du coup d'un chef d'équipe dans la langue en cours : sur sa pastille, au-dessus de son nom
+    quand il sort, au bout de sa ligne. Le jeu l'appelle Leader Super, les deux langues aussi pour l'instant."""
+    return tr(("LEADER", "LEADER SUPER", "LEADER !"), ("LEADER", "LEADER SUPER", "LEADER !"))
 CREAM = (238, 228, 208)
 WHITE = (255, 255, 255)
 GREY = (120, 128, 150)
@@ -276,7 +285,7 @@ class Moves:
         self.per_top = 3             # the most stocks it holds / le plus de stocks qu'elle contient
         self.per_red = False         # there, a stronger move with a stock and the red life ('99) / un SDM, vie rouge
         self.per_many = None         # or with this many stocks at once (2000, 2001) / ou avec autant de stocks d'un coup
-        self.leader_on = os.environ.get("ARCADEDMD_FIGHT_LEADER") == "1"   # trial: the move of a team's leader (2003)
+        self.leader_on = os.environ.get("ARCADEDMD_FIGHT_LEADER", "1") != "0"   # the move of a team's leader (2003)
         self.leader_need = 0         # the stocks it takes ("leader_stocks" in hd) / les stocks qu'il prend
         self.flag_only = False       # the game's flag alone tells a desperation move / seul le drapeau du jeu le dit
         self.pow_lost = 0            # Extra: the gauge is this much shorter for each teammate beaten ('98) / plus courte
@@ -781,9 +790,9 @@ class Moves:
                  f"Fight, {tag} goes MAX (gauge 0x{pv:02X}, _maxv 0x{mv:02X})")
 
     def _leader(self, side, sd, now, vals, game):
-        """The stocks of the leader's move went at once: LDM ! on its row, the one of the button pressed where the
-        leader has two (Robert in The King of Fighters 2003). / Les stocks du coup du chef sont partis d'un coup :
-        LDM ! sur sa ligne, celle du bouton appuyé quand le chef en a deux."""
+        """The stocks of the leader's move went at once: it is told on its row, the one of the button pressed where
+        the leader has two (Robert in The King of Fighters 2003). / Les stocks du coup du chef sont partis d'un coup :
+        il est annoncé sur sa ligne, celle du bouton appuyé quand le chef en a deux."""
         name = vals.get(side + "_char")
         rows, lead = self.rows(game, name), self.leader_rows(game, name)
         j, p = 0, sd.press
@@ -792,9 +801,9 @@ class Moves:
             if len(fits) == 1:
                 j = fits[0]
         states = ["ok"] * len(lead[j][1])
-        sd.result = (now, len(rows) + j, "LDM !", LEADER, states, self.mirror(side))
+        sd.result = (now, len(rows) + j, LEADER_KEY, LEADER, states, self.mirror(side))
         sd.res_max, sd.spent_t, sd.attempt = False, now, None
-        self._log_try(side, vals, None, len(rows) + j, states, "LDM")
+        self._log_try(side, vals, None, len(rows) + j, states, "LEADER SUPER")
 
     def _log_try(self, side, vals, game, row, states, word):
         missed = [i + 1 for i, s in enumerate(states) if s == "miss"]
