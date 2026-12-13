@@ -13,10 +13,12 @@ quand le stick les fait, lu à chaque image. Quand un bouton finit une tentative
 manquées sont barrées en rouge avec RATÉ, et DM ! ou SDM ! vient quand le jeu a pris son stock. Contre un humain, les
 matchs gagnés par chacun."""
 import math
+import os
 
 from .i18n import tr
 
 GOLD = (255, 214, 120)
+LEADER = (120, 178, 255)          # the move of a team's leader, as the blue bar the game draws him / le coup du chef
 CREAM = (238, 228, 208)
 WHITE = (255, 255, 255)
 GREY = (120, 128, 150)
@@ -274,6 +276,8 @@ class Moves:
         self.per_top = 3             # the most stocks it holds / le plus de stocks qu'elle contient
         self.per_red = False         # there, a stronger move with a stock and the red life ('99) / un SDM, vie rouge
         self.per_many = None         # or with this many stocks at once (2000, 2001) / ou avec autant de stocks d'un coup
+        self.leader_on = os.environ.get("ARCADEDMD_FIGHT_LEADER") == "1"   # trial: the move of a team's leader (2003)
+        self.leader_need = 0         # the stocks it takes ("leader_stocks" in hd) / les stocks qu'il prend
         self.flag_only = False       # the game's flag alone tells a desperation move / seul le drapeau du jeu le dit
         self.pow_lost = 0            # Extra: the gauge is this much shorter for each teammate beaten ('98) / plus courte
 
@@ -326,7 +330,7 @@ class Moves:
             return []
         out = []
         for m in moves.get(name.upper()) or moves.get(name) or []:
-            if isinstance(m, dict) and m.get("cmd"):
+            if isinstance(m, dict) and m.get("cmd") and not m.get("leader"):
                 steps = parse_cmd(m["cmd"])
                 if len(steps) >= 2:
                     out.append((str(m.get("name", "")), steps, str(m.get("btn", "P"))))
@@ -339,7 +343,7 @@ class Moves:
             return []
         out = []
         for m in moves.get(name.upper()) or moves.get(name) or []:
-            if isinstance(m, dict) and m.get("cmd") and len(parse_cmd(m["cmd"])) >= 2:
+            if isinstance(m, dict) and m.get("cmd") and not m.get("leader") and len(parse_cmd(m["cmd"])) >= 2:
                 h = m.get("hold")
                 out.append({int(i) for i in h if isinstance(i, int) and not isinstance(i, bool)} if isinstance(h, list) else set())
         return out[:3]
@@ -353,10 +357,43 @@ class Moves:
             return []
         out = []
         for m in moves.get(name.upper()) or moves.get(name) or []:
-            if isinstance(m, dict) and m.get("cmd") and len(parse_cmd(m["cmd"])) >= 2:
+            if isinstance(m, dict) and m.get("cmd") and not m.get("leader") and len(parse_cmd(m["cmd"])) >= 2:
                 a = m.get("act")
                 out.append({int(i) for i in a if isinstance(i, int) and not isinstance(i, bool)} if isinstance(a, list) else set())
         return out[:3]
+
+    def leader_rows(self, game, name):
+        """[(name, steps, buttons, when)] the moves only the leader of a team can do ("leader" in "moves", The King of
+        Fighters 2003, where they take two stocks). One without a motion has no step. They come after the rows of
+        rows(): the row len(rows) + j is the leader's j. / Les coups que seul le chef d'une équipe peut faire. Ils
+        viennent après les lignes de rows()."""
+        moves = (game or {}).get("moves") if isinstance(game, dict) else None
+        if not isinstance(moves, dict) or not isinstance(name, str):
+            return []
+        out = []
+        for m in moves.get(name.upper()) or moves.get(name) or []:
+            if isinstance(m, dict) and m.get("leader") is True and m.get("btn"):
+                when = m.get("when")
+                out.append((str(m.get("name", "")), parse_cmd(m.get("cmd") or ""), str(m["btn"]), when if isinstance(when, str) else None))
+        return out[:2]
+
+    def leads(self, side, vals):
+        """Trial (ARCADEDMD_FIGHT_LEADER=1): the fighter in the ring is the leader of his team ("_p1_leader"), in a
+        game whose leaders have a move of their own ("leader_stocks" in hd). / Essai : le combattant dans le ring est
+        le chef de son équipe, dans un jeu où le chef a son coup."""
+        return self.leader_on and self.leader_need > 0 and _n(vals.get(f"_{side}_leader")) == 1
+
+    def leader_lines(self, side, vals, game, name):
+        """The leader's moves to show for this side now, else []. / Les coups du chef à montrer de ce côté, sinon []."""
+        return self.leader_rows(game, name) if self.leads(side, vals) else []
+
+    def leader_ready(self, side, vals):
+        """The leader's move can come out: the stocks it takes are there. / Le coup du chef peut sortir."""
+        sd = self.sides[side]
+        if sd.gmode is not None:
+            return False
+        _, stock = self.gauge(vals, "" if side == "p1" else "_p2")
+        return stock is not None and stock >= self.leader_need
 
     def _by_act(self, side, vals, game):
         """The row of the move the game says is starting, else None. / La ligne du coup que le jeu dit partir, sinon None."""
@@ -407,6 +444,8 @@ class Moves:
         self.flag_only = bool(self.per) or dm_by_flag(game)
         many = hd_.get("sdm_stocks") if self.flag_only and isinstance(hd_, dict) else None
         self.per_many = many if isinstance(many, int) and not isinstance(many, bool) and many > 1 else None
+        need = hd_.get("leader_stocks") if isinstance(hd_, dict) else None
+        self.leader_need = need if isinstance(need, int) and not isinstance(need, bool) and need > 1 else 0
         for side in ("p1", "p2"):
             sd = self.sides[side]
             suf = "" if side == "p1" else "_p2"
@@ -469,7 +508,11 @@ class Moves:
             self.log(f"Combat, {tag} stock {int(sd.stock)} -> {int(stock)} (jauge 0x{int(pow_ or 0):02X})",
                      f"Fight, {tag} stock {int(sd.stock)} -> {int(stock)} (gauge 0x{int(pow_ or 0):02X})")
             if stock < sd.stock and not self.flag_only:
-                self._spent(side, sd, now, vals, game, took=True)
+                if (self.leader_need and sd.stock - stock >= self.leader_need and self.leads(side, vals)
+                        and self.leader_rows(game, vals.get(side + "_char"))):
+                    self._leader(side, sd, now, vals, game)       # that many stocks at once: the leader's own move
+                else:                                             # / autant de stocks d'un coup : le coup du chef
+                    self._spent(side, sd, now, vals, game, took=True)
             elif stock < sd.stock:
                 # a gauge that holds its stocks ('99, 2000), or stocks that a striker's call takes too (2001): the game's
                 # flag tells its desperation moves, a stock going also to a guard cancel or, three at once, to a mode;
@@ -737,6 +780,22 @@ class Moves:
         self.log(f"Combat, {tag} lance le MAX (jauge 0x{pv:02X}, _maxv 0x{mv:02X})",
                  f"Fight, {tag} goes MAX (gauge 0x{pv:02X}, _maxv 0x{mv:02X})")
 
+    def _leader(self, side, sd, now, vals, game):
+        """The stocks of the leader's move went at once: LDM ! on its row, the one of the button pressed where the
+        leader has two (Robert in The King of Fighters 2003). / Les stocks du coup du chef sont partis d'un coup :
+        LDM ! sur sa ligne, celle du bouton appuyé quand le chef en a deux."""
+        name = vals.get(side + "_char")
+        rows, lead = self.rows(game, name), self.leader_rows(game, name)
+        j, p = 0, sd.press
+        if len(lead) > 1 and p is not None and now - p[0] <= CONFIRM + 0.6:
+            fits = [i for i, row in enumerate(lead) if set(p[1]) & set(CLASS.get(row[2], row[2])) & set("ABCD")]
+            if len(fits) == 1:
+                j = fits[0]
+        states = ["ok"] * len(lead[j][1])
+        sd.result = (now, len(rows) + j, "LDM !", LEADER, states, self.mirror(side))
+        sd.res_max, sd.spent_t, sd.attempt = False, now, None
+        self._log_try(side, vals, None, len(rows) + j, states, "LDM")
+
     def _log_try(self, side, vals, game, row, states, word):
         missed = [i + 1 for i, s in enumerate(states) if s == "miss"]
         self.log(f"Combat, {side.upper()} {word}, ligne {row + 1}" + (f", étape(s) manquée(s) {missed}" if missed else ""),
@@ -746,6 +805,10 @@ class Moves:
         """The desperation move the stick is doing: the most steps done, in order, either way round (the fighter can
         face both ways). / Le coup que fait le stick : le plus d'étapes faites, dans l'ordre, dans un sens ou l'autre."""
         rows = self.rows(game, vals.get(side + "_char"))
+        if not final:                                             # lit as it goes, the leader's move too (trial); what
+            # the game took is told by its stocks / allumé au fur et à mesure, le coup du chef aussi (essai)
+            rows = rows + [(nm, cmd, btn) for nm, cmd, btn, _ in self.leader_lines(side, vals, game, vals.get(side + "_char"))
+                           if len(cmd) >= 2]
         if not rows:
             return None
         start = now - WINDOW

@@ -443,6 +443,33 @@
   }
  },
  "derived": {
+  "_p1_leader": {
+   "eq": [
+    {
+     "pick": [
+      "_p1_st0",
+      "_p1_st1",
+      "_p1_st2"
+     ],
+     "at": "_p1_ring"
+    },
+    32
+   ],
+   "note": "1 when player 1's fighter in the ring is the leader of the team (its state at 32, the bar the game draws in blue): the leader's own move is his alone"
+  },
+  "_p2_leader": {
+   "eq": [
+    {
+     "pick": [
+      "_p2_st0",
+      "_p2_st1",
+      "_p2_st2"
+     ],
+     "at": "_p2_ring"
+    },
+    32
+   ]
+  },
   "_p1_dir": {
    "eq": [
     {
@@ -700,6 +727,8 @@
   "stock_max": 3,
   "max_buttons": "",
   "tag_team": true,
+  "leader_stocks": 2,
+  "leader_note": "the Leader Desperation Move takes two stocks at once and only the leader of a team does it (the game's command list). Seen once in a recording, by the computer: Maxima, the leader of its team, two stocks gone at once and 43 % of the other fighter's life (a game on the cabinet of 13 December 2026). Two stocks gone at once from the leader in the ring are told LDM ! on the row of that move (a trial, behind ARCADEDMD_FIGHT_LEADER)",
   "tag_note": "the match is one fight: the fighters of a team change places at will (B+C), a fighter beaten lets the next one jump in and the fight goes on, and the timer ends the match. The HD screen says K.O. alone until a team has lost its three fighters, no WIN nor ROUND n between them, and gives a match that ends on time to the team with more fighters left and more life in all (a game on the cabinet of 12 December 2026: two fighters of player 2 beaten 1.4 s apart, then TIME UP with three fighters against one)"
  },
  "capture_renames": {
@@ -1107,86 +1136,107 @@
   "note": "names of the buttons on the HD screen, as in The King of Fighters '98"
  },
  "moves": {
-  "note": "the desperation moves of each fighter, shown under the name and brought forward when one can come out (a stock): numpad notation for a fighter facing right, a letter for a button, A/C either of the two, \"hold\" the steps to keep held; the supers of \"specials\" above, from the command list of MAME (command.dat 0.273), but its Leader Desperation Moves, which take two stocks and the leader of the team: they are left out until the panel can tell them apart. Robert's Ryuuko Ranbu and Haoh Shoukou Ken came out with these commands in a game on the cabinet of 12 December 2026 (memory recording and 87 screenshots); the others are not checked in the game",
+  "note": "the desperation moves of each fighter, shown under the name and brought forward when one can come out (a stock): numpad notation for a fighter facing right, a letter for a button, A/C either of the two, \"hold\" the steps to keep held; the supers of \"specials\" above, from the command list of MAME (command.dat 0.273), its Leader Desperation Moves after them, marked \"leader\": only the leader of a team does them, with two stocks (\"leader_stocks\" in hd), and the panel shows them for the leader alone (a trial, behind ARCADEDMD_FIGHT_LEADER). They are the command list's, none was played by hand in a recording; \"when\" says where the fighter must be, as for the special moves. Robert's Ryuuko Ranbu and Haoh Shoukou Ken came out with these commands in a game on the cabinet of 12 December 2026 (memory recording and 87 screenshots); the others are not checked in the game",
   "ADELHEID": [
-   {"name": "G. KREIS", "cmd": "623", "btn": "B/D"}
+   {"name": "G. KREIS", "cmd": "623", "btn": "B/D"},
+   {"name": "G. SKLAVEN", "cmd": "236", "btn": "A/C", "leader": true}
   ],
   "ASH": [
    {"name": "THERMIDOR", "cmd": "236236", "btn": "A/C"},
-   {"name": "PLUVIOSE", "cmd": "236236", "btn": "B/D"}
+   {"name": "PLUVIOSE", "cmd": "236236", "btn": "B/D"},
+   {"name": "SANS-CULOTTES", "cmd": "", "btn": "A+B+C+D", "leader": true}
   ],
   "ATHENA": [
    {"name": "SHINING CRYSTAL BIT", "cmd": "6321463214", "btn": "A/C"},
-   {"name": "PHOENIX FANG ARROW", "cmd": "214214", "btn": "B/D"}
+   {"name": "PHOENIX FANG ARROW", "cmd": "214214", "btn": "B/D"},
+   {"name": "PSYCHIC 10", "cmd": "632146", "btn": "A+C", "leader": true}
   ],
   "BENIMARU": [
-   {"name": "GEN'EI HURRICANE", "cmd": "214214", "btn": "B/D"}
+   {"name": "GEN'EI HURRICANE", "cmd": "214214", "btn": "B/D"},
+   {"name": "RAIKOU KEN", "cmd": "236236", "btn": "A/C", "leader": true}
   ],
   "BILLY": [
    {"name": "CHOU KAEN SENPUU KON", "cmd": "2363214", "btn": "A/C"},
-   {"name": "DAI SENPUU", "cmd": "236236", "btn": "A/C"}
+   {"name": "DAI SENPUU", "cmd": "236236", "btn": "A/C"},
+   {"name": "SENKUU SAKKON", "cmd": "236236", "btn": "B+D", "leader": true}
   ],
   "CHANG": [
    {"name": "TEKKYUU DAI BOUSOU", "cmd": "2363214", "btn": "A/C"},
-   {"name": "TEKKYUU DAI FUNSAI GEKI", "cmd": "214214", "btn": "A/C"}
+   {"name": "TEKKYUU DAI FUNSAI GEKI", "cmd": "214214", "btn": "A/C"},
+   {"name": "TEKKYUU DAI ASSATSU", "cmd": "236236", "btn": "A+C", "leader": true}
   ],
   "CHIZURU": [
    {"name": "ICHIMEN 85 KATSU: REIGI NO ISHIZUE", "cmd": "2141236", "btn": "A/C"},
-   {"name": "ICHIMEN 1 KATSU: SANRAI NO FUJIN", "cmd": "236236", "btn": "B/D"}
+   {"name": "ICHIMEN 1 KATSU: SANRAI NO FUJIN", "cmd": "236236", "btn": "B/D"},
+   {"name": "SANJINGI NO SAN", "cmd": "236236", "btn": "A+C", "leader": true}
   ],
   "CLARK": [
-   {"name": "RUNNING THREE", "cmd": "4123641236", "btn": "B/D"}
+   {"name": "RUNNING THREE", "cmd": "4123641236", "btn": "B/D"},
+   {"name": "ULTRA ARGENTINE BACKBREAKER", "cmd": "6321463214", "btn": "A/C", "leader": true, "when": "close"}
   ],
   "DAIMON": [
    {"name": "JIGOKU GOKURAKU OTOSHI", "cmd": "6321463214", "btn": "A/C"},
-   {"name": "MEIDO OTOSHI", "cmd": "41236", "btn": "B/D"}
+   {"name": "MEIDO OTOSHI", "cmd": "41236", "btn": "B/D"},
+   {"name": "KYOKUDAI JIGOKU GOKURAKU OTOSHI", "cmd": "6321463214", "btn": "A+C", "leader": true, "when": "close"}
   ],
   "DUOLON": [
    {"name": "HIDEN: GENMU JUON SHIKON", "cmd": "2141236", "btn": "A/C"},
-   {"name": "HIDEN: GENMU ONRYOU HEKI", "cmd": "6321463214", "btn": "A/C"}
+   {"name": "HIDEN: GENMU ONRYOU HEKI", "cmd": "6321463214", "btn": "A/C"},
+   {"name": "OUGI: TAJUU GENMU ANKEI", "cmd": "", "btn": "A+C+B+D", "leader": true}
   ],
   "GATO": [
    {"name": "ZERO KIBA", "cmd": "236236", "btn": "A/C"},
-   {"name": "TATSU KIBA", "cmd": "236236", "btn": "B/D"}
+   {"name": "TATSU KIBA", "cmd": "236236", "btn": "B/D"},
+   {"name": "TENRYUU RETSU KIBA", "cmd": "623", "btn": "A+B", "leader": true}
   ],
   "HINAKO": [
    {"name": "OO-ICHIBAN", "cmd": "236236", "btn": "A/C"},
-   {"name": "GASSHOU HINERI", "cmd": "236236", "btn": "B/D"}
+   {"name": "GASSHOU HINERI", "cmd": "236236", "btn": "B/D"},
+   {"name": "MOROTE ZUKI", "cmd": "2141236", "btn": "A+C", "leader": true}
   ],
   "IORI": [
    {"name": "KIN 1211 SHIKI: YA OTOME", "cmd": "2363214", "btn": "A/C"},
-   {"name": "URA 108 SHIKI: YA SAKAZUKI", "cmd": "2141236", "btn": "A/C"}
+   {"name": "URA 108 SHIKI: YA SAKAZUKI", "cmd": "2141236", "btn": "A/C"},
+   {"name": "SANJINGI NO NI", "cmd": "2363214", "btn": "A+C", "leader": true}
   ],
   "JHUN": [
    {"name": "HOU'OU RESSOU KYAKU", "cmd": "236236", "btn": "B/D"},
-   {"name": "HOU'OU TENBU KYAKU", "cmd": "236236", "btn": "B/D"}
+   {"name": "HOU'OU TENBU KYAKU", "cmd": "236236", "btn": "B/D"},
+   {"name": "JHUN SHIKI: RESSOU HITEN KYAKU", "cmd": "236236", "btn": "A+C", "leader": true}
   ],
   "JOE": [
    {"name": "SCREW UPPER", "cmd": "236236", "btn": "A/C"},
-   {"name": "BAKURETSU HURRICANE TIGER KAKATO", "cmd": "2363214", "btn": "A/C"}
+   {"name": "BAKURETSU HURRICANE TIGER KAKATO", "cmd": "2363214", "btn": "A/C"},
+   {"name": "SHIJOU SAIKYOU NO BAKURETSU STRAIGHT", "cmd": "214214", "btn": "A+C", "leader": true}
   ],
   "K'": [
    {"name": "HEAT DRIVE", "cmd": "236236", "btn": "A/C"},
-   {"name": "HEAVEN'S DRIVE", "cmd": "236236", "btn": "B/D"}
+   {"name": "HEAVEN'S DRIVE", "cmd": "236236", "btn": "B/D"},
+   {"name": "CHAIN DRIVE", "cmd": "2363214", "btn": "A+C", "leader": true}
   ],
   "KIM": [
    {"name": "HOU'OU KYAKU", "cmd": "21416", "btn": "B/D"},
-   {"name": "HOU'OU HITEN KYAKU", "cmd": "236236", "btn": "B/D"}
+   {"name": "HOU'OU HITEN KYAKU", "cmd": "236236", "btn": "B/D"},
+   {"name": "HIDEN HOU'OU KYAKU", "cmd": "21416", "btn": "B+D", "leader": true}
   ],
   "KING": [
    {"name": "ILLUSION DANCE", "cmd": "2363214", "btn": "B/D"},
-   {"name": "SILENT SLASH", "cmd": "214214", "btn": "B/D"}
+   {"name": "SILENT SLASH", "cmd": "214214", "btn": "B/D"},
+   {"name": "PHANTOM STRIKE", "cmd": "236236", "btn": "A/C", "leader": true}
   ],
   "KYO": [
    {"name": "URA 108 SHIKI: OROCHINAGI", "cmd": "2141236", "btn": "A/C"},
-   {"name": "182 SHIKI", "cmd": "236236", "btn": "A/C"}
+   {"name": "182 SHIKI", "cmd": "236236", "btn": "A/C"},
+   {"name": "SAISHUU KESSEN OUGI \"MU SHIKI\"", "cmd": "236236", "btn": "A+C", "leader": true}
   ],
   "LEONA": [
    {"name": "V-SLASHER", "cmd": "2363214", "btn": "A/C"},
-   {"name": "REBEL SPARK", "cmd": "2141236", "btn": "B/D"}
+   {"name": "REBEL SPARK", "cmd": "2141236", "btn": "B/D"},
+   {"name": "V-SLASHER: AERIAL", "cmd": "236236", "btn": "A+C", "leader": true}
   ],
   "MAI": [
-   {"name": "KAGEROU NO MAI", "cmd": "236236", "btn": "A/C"}
+   {"name": "KAGEROU NO MAI", "cmd": "236236", "btn": "A/C"},
+   {"name": "CHOU HISSATSU SHINOBI BACHI", "cmd": "2141236", "btn": "B/D", "leader": true}
   ],
   "MAKI": [
    {"name": "ICHIMEN 85 KATSU: REIGI NO ISHIZUE", "cmd": "2141236", "btn": "A/C"},
@@ -1194,48 +1244,60 @@
   ],
   "MALIN": [
    {"name": "JO'OU BACHI", "cmd": "236236", "btn": "A/C"},
-   {"name": "KAGEROU", "cmd": "236236", "btn": "B/D"}
+   {"name": "KAGEROU", "cmd": "236236", "btn": "B/D"},
+   {"name": "MIZUCHI", "cmd": "236236", "btn": "A+C", "leader": true}
   ],
   "MARY": [
    {"name": "M. TYPHOON", "cmd": "6321463214", "btn": "B/D"},
-   {"name": "M. DYNAMITE SWING", "cmd": "236236", "btn": "B/D"}
+   {"name": "M. DYNAMITE SWING", "cmd": "236236", "btn": "B/D"},
+   {"name": "M. TWISTER ROSE", "cmd": "2363214", "btn": "A+C", "leader": true}
   ],
   "MAXIMA": [
    {"name": "BUNKER BUSTER", "cmd": "2363214", "btn": "A/C"},
-   {"name": "MAXIMA REVENGER", "cmd": "6321463214", "btn": "B/D"}
+   {"name": "MAXIMA REVENGER", "cmd": "6321463214", "btn": "B/D"},
+   {"name": "MX-II KATA FINAL CANNON", "cmd": "632146", "btn": "A+C", "leader": true}
   ],
   "MUKAI": [
    {"name": "GOUSHOU", "cmd": "236236", "btn": "A/C"}
   ],
   "RALF": [
    {"name": "BARIBARI VULCAN PUNCH", "cmd": "2363214", "btn": "A/C"},
-   {"name": "UMANORI VULCAN PUNCH", "cmd": "2141236", "btn": "B/D"}
+   {"name": "UMANORI VULCAN PUNCH", "cmd": "2141236", "btn": "B/D"},
+   {"name": "GALACTICA PHANTOM", "cmd": "236236", "btn": "A+C", "leader": true}
   ],
   "ROBERT": [
    {"name": "RYUUKO RANBU", "cmd": "2363214", "btn": "A/C"},
-   {"name": "HAOH SHOUKOU KEN", "cmd": "641236", "btn": "A/C"}
+   {"name": "HAOH SHOUKOU KEN", "cmd": "641236", "btn": "A/C"},
+   {"name": "JIRYUU HAISEN KYAKU", "cmd": "214214", "btn": "B", "leader": true, "when": "air"},
+   {"name": "HIRYUU CHOUSHUU KYAKU", "cmd": "214214", "btn": "D", "leader": true, "when": "air"}
   ],
   "RYO": [
    {"name": "RYUUKO RANBU", "cmd": "2363214", "btn": "A/C"},
-   {"name": "HAOH SHOUKOU KEN", "cmd": "641236", "btn": "A/C"}
+   {"name": "HAOH SHOUKOU KEN", "cmd": "641236", "btn": "A/C"},
+   {"name": "TENCHI HAOH KEN", "cmd": "236236", "btn": "A+C", "leader": true}
   ],
   "SHEN": [
    {"name": "ZETSU! GEKIKEN", "cmd": "236236", "btn": "A/C"},
-   {"name": "KOHYOU RENGEKI", "cmd": "236236", "btn": "B/D"}
+   {"name": "KOHYOU RENGEKI", "cmd": "236236", "btn": "B/D"},
+   {"name": "BAKUSHIN", "cmd": "", "btn": "C+A+B+C", "leader": true}
   ],
   "SHINGO": [
    {"name": "GE SHIKI: KAKE HOURIN", "cmd": "236236", "btn": "A/C"},
-   {"name": "BURNING SHINGO", "cmd": "2141236", "btn": "A/C"}
+   {"name": "BURNING SHINGO", "cmd": "2141236", "btn": "A/C"},
+   {"name": "SHINGO KINSEI ORESHIKI: ROUKA GURUMA", "cmd": "236236", "btn": "B+D", "leader": true}
   ],
   "TERRY": [
    {"name": "POWER GEYSER", "cmd": "21416", "btn": "A/C"},
-   {"name": "BUSTER WOLF", "cmd": "236236", "btn": "B/D"}
+   {"name": "BUSTER WOLF", "cmd": "236236", "btn": "B/D"},
+   {"name": "POWER STREAM", "cmd": "2141236", "btn": "A+C", "leader": true}
   ],
   "TIZOC": [
-   {"name": "DAEDALUS ATTACK", "cmd": "236236", "btn": "B/D"}
+   {"name": "DAEDALUS ATTACK", "cmd": "236236", "btn": "B/D"},
+   {"name": "BIG FALL GRIFFON", "cmd": "6321463214", "btn": "A/C", "leader": true, "when": "close"}
   ],
   "WHIP": [
-   {"name": "SONIC SLAUGHTER \"CODE: DP\"", "cmd": "2141236", "btn": "A/C"}
+   {"name": "SONIC SLAUGHTER \"CODE: DP\"", "cmd": "2141236", "btn": "A/C"},
+   {"name": "SONIC SLAUGHTER \"CODE: KW\"", "cmd": "2141236", "btn": "A+C", "leader": true}
   ],
   "YAMAZAKI": [
    {"name": "GUILLOTINE", "cmd": "236236", "btn": "A/C"},
@@ -1243,7 +1305,8 @@
   ],
   "YURI": [
    {"name": "HIEN HOU'OU KYAKU", "cmd": "2363214", "btn": "B/D"},
-   {"name": "SHIN! CHOU UPPER", "cmd": "236236", "btn": "B/D"}
+   {"name": "SHIN! CHOU UPPER", "cmd": "236236", "btn": "B/D"},
+   {"name": "DENJIN HAOH SHOUKOU KEN", "cmd": "236236", "btn": "A/C", "leader": true}
   ]
  }
 }

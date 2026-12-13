@@ -926,9 +926,10 @@ class FightFX:
         for side in ("p1", "p2"):
             if not self.humans.get(side):
                 continue
-            self.dm.prepare([row[0] for row in self.moves.rows(game, vals.get(side + "_char"))])
+            self.dm.prepare([row[0] for row in self.moves.rows(game, vals.get(side + "_char"))]
+                            + [row[0] for row in self.moves.leader_lines(side, vals, game, vals.get(side + "_char"))])
             r = self.moves.sides[side].result
-            if r is None or r[2] not in ("DM !", "SDM !"):
+            if r is None or r[2] not in ("DM !", "SDM !", "LDM !"):
                 continue
             seen = self.dm_seen.get(side)
             if seen is not None and seen[0] == r[0]:
@@ -944,6 +945,12 @@ class FightFX:
                 # move started as the time ran out, The King of Fighters 2000) / le round est fini : TIME UP et WIN gardent l'écran
             name = vals.get(side + "_char")
             rows = self.moves.rows(game, name)
+            if r[2] == "LDM !":                                       # the leader's move (trial) / le coup du chef (essai)
+                lead = self.moves.leader_rows(game, name)
+                j = r[1] - len(rows)
+                self.dm.start(side, lead[j][0] if 0 <= j < len(lead) else "", name if isinstance(name, str) else "",
+                              "leader", now, kind="LEADER DESPERATION MOVE")
+                continue
             move = rows[r[1]][0] if 0 <= r[1] < len(rows) else ""
             self.dm.start(side, move, name if isinstance(name, str) else "", r[2] == "SDM !", now)
 

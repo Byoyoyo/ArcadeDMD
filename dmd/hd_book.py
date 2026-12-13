@@ -16,12 +16,14 @@ false dans les réglages du marquee rend le panneau des seuls coups désespéré
 """
 import math
 
-from .hd_moves import BTN_COL, CLASS, CREAM, GOLD, GREY, MIRROR, MISS, _plate, arrow, button, draw_panel
+from .hd_moves import BTN_COL, CLASS, CREAM, GOLD, GREY, LEADER, MIRROR, MISS, _plate, arrow, button, draw_panel
 from .hd_specials import HOLD_COL, WHEN, _buttons, fighter_rows
 from .hd_stick import progress, steps_of
 from .i18n import tr
 
 PALE = (176, 138, 82)             # a desperation move that cannot come out now / un coup désespéré pas possible
+LEAD_PALE = (92, 118, 160)        # the leader's move while its stocks are not there / le coup du chef, stocks absents
+LEAD_NAME = (206, 228, 255)       # its name once it can come out / son nom quand il peut sortir
 BESIDE = 252                      # with two players, the width of the desperation moves beside the special moves,
 FORWARD = (350, 326, 302, 276)    # and the widths they may take once one can come out / et celles qu'ils peuvent prendre
 
@@ -34,8 +36,11 @@ def _width(slots, pluses, r, sp):
     return slots * (2 * r + sp) + pluses * (r * 1.6 + sp)
 
 
-def _command(hd, screen, moves, x, y, r, sp, steps, groups, names, lit=0, states=None, held=(), bright=True, pulse=1.0):
-    """A command on one line: its arrows, then its buttons. Returns where it ends. / Une commande sur une ligne."""
+def _command(hd, screen, moves, x, y, r, sp, steps, groups, names, lit=0, states=None, held=(), bright=True, pulse=1.0,
+             plus=True):
+    """A command on one line: its arrows, then its buttons. Returns where it ends. plus: False leaves out the + before
+    the first buttons, for a move without a motion. / Une commande sur une ligne. plus : False retire le + devant les
+    premiers boutons, pour un coup sans geste."""
     pg = hd.pg
     for j, d in enumerate(steps):
         st = states[j] if states is not None and j < len(states) else ("ok" if j < lit else "dim")
@@ -46,10 +51,11 @@ def _command(hd, screen, moves, x, y, r, sp, steps, groups, names, lit=0, states
             pg.draw.line(screen, MISS, (x + r - dd, y - dd), (x + r + dd, y + dd), max(2, hd.S(3)))
             pg.draw.line(screen, MISS, (x + r - dd, y + dd), (x + r + dd, y - dd), max(2, hd.S(3)))
         x += 2 * r + sp
-    for group in groups:
-        hd.put(screen, hd.text("+", "black", max(hd.S(10), int(r * 1.4)), CREAM if bright else GREY, glow=0), x + r * 0.8, y,
-               "center", "middle")
-        x += r * 1.6 + sp
+    for gi, group in enumerate(groups):
+        if plus or gi:
+            hd.put(screen, hd.text("+", "black", max(hd.S(10), int(r * 1.4)), CREAM if bright else GREY, glow=0), x + r * 0.8, y,
+                   "center", "middle")
+            x += r * 1.6 + sp
         for b in group:
             if b in BTN_COL:
                 button(hd, screen, x + r, y, int(r * pulse), b, names, alpha=255 if bright else 150, moves=moves)
@@ -228,8 +234,43 @@ def _states(moves, side, rows, avail, now, holds=()):
             groups = [g for g in ([b for b in grp if b in BTN_COL] for grp in _buttons(btn)) if g]
         else:
             groups = [[b for b in CLASS.get(btn, btn) if b in BTN_COL]]
-        out.append((nm, steps, states, tag, tcol, groups, holds[k] if k < len(holds) else ()))
+        out.append((nm, steps, states, tag, tcol, groups, holds[k] if k < len(holds) else (), None))
     return out
+
+
+def _leader_lines(moves, side, rows, lead, ready, now):
+    """The leader's moves as lines after the desperation moves, each with its own state: lit once its stocks are
+    there. / Les coups du chef, des lignes après les coups désespérés, chacune avec son état."""
+    out = []
+    for j, (nm, cmd, btn, when) in enumerate(lead):
+        states, tag, tcol, mir = moves.row_states(side, len(rows) + j, len(cmd), now)
+        if not ready and tag is None:
+            states = ["dim"] * len(cmd)
+        steps = [MIRROR[c] for c in cmd] if mir else list(cmd)
+        groups = [g for g in ([b for b in grp if b in BTN_COL] for grp in _buttons(btn)) if g]
+        out.append((nm, steps, states, tag, tcol, groups, (), {"ready": ready or tag is not None, "when": when}))
+    return out
+
+
+def _pill(hd, screen, moves, x, y, ready, need, size):
+    """CHEF and a square for each stock the move takes, blue once they are there. Returns its width.
+    / CHEF et un carré par stock que le coup prend, bleu quand ils sont là. Renvoie sa largeur."""
+    S = hd.S
+    col = LEADER if ready else LEAD_PALE
+    t = hd.text(tr("CHEF", "LEADER"), "black", size, (10, 14, 28) if ready else col, glow=0)
+    q = max(4, int(size * 0.62))
+    w, h = int(t["w"] + S(16) + need * (q + S(4))), int(size * 1.5)
+    fill = (*col, 255) if ready else (10, 14, 28, 200)
+    screen.blit(_plate(moves, hd, w, h, col, h // 2, fill=fill), (int(x), int(y - h / 2)))
+    hd.put(screen, t, x + S(8), y, "left", "middle")
+    for i in range(need):
+        qx = int(x + S(12) + t["w"] + i * (q + S(4)))
+        rect = (qx, int(y - q / 2), q, q)
+        if ready:
+            hd.pg.draw.rect(screen, (10, 14, 28), rect)
+        else:
+            hd.pg.draw.rect(screen, col, rect, max(1, S(2)))
+    return w
 
 
 def _cards(hd, screen, moves, lines, avail, maxed, names, xa, xb, top, bottom, now, k):
@@ -237,22 +278,40 @@ def _cards(hd, screen, moves, lines, avail, maxed, names, xa, xb, top, bottom, n
     S, n = hd.S, len(lines)
     ch = min(S(62), (bottom - top) / n)
     nf = int(_lerp(S(15), S(19), k))
-    for i, (nm, steps, states, tag, tcol, groups, held) in enumerate(lines):
+    tight = n >= 4                                                # the leader's moves under the others: smaller, so that
+    if tight:                                                     # a name stays clear of its command / plus petit
+        nf = min(nf, int(ch * 0.34))
+    for i, (nm, steps, states, tag, tcol, groups, held, lead) in enumerate(lines):
         x, y = xa + S(8), top + i * ch
         lit = tag is not None or any(st == "ok" for st in states)
-        if avail:                                                 # one can come out: the card comes forward / passe devant
+        can = lead["ready"] if lead else avail                    # the leader's move has its own stocks to wait for
+        if can:                                                   # one can come out: the card comes forward / passe devant
             beat = 0.5 + 0.5 * math.sin(now * 5.0 + i)
-            plate = _plate(moves, hd, int(xb - xa), int(ch - S(4)), GOLD, S(10), fill=(255, 214, 120, 26))
-            plate.set_alpha(int(150 + 90 * beat * k))
+            plate = _plate(moves, hd, int(xb - xa), int(ch - S(4)), LEADER if lead else GOLD, S(10),
+                           fill=(120, 178, 255, 30) if lead else (255, 214, 120, 26))
+            plate.set_alpha(int(150 + 90 * beat * (1.0 if lead else k)))
             screen.blit(plate, (int(xa), int(y + S(2))))
-        col = (GOLD if maxed or lit else CREAM) if avail else PALE
-        nm, size = _name(hd, nm, nf, int(xb - xa) - (S(70) if tag else S(18)), S(12))
-        w = hd.put(screen, hd.text(nm, "xbold", size, col, glow=0.3 if avail else 0), x, y + ch * 0.28, "left", "middle")
+        if lead:
+            col = (LEADER if lit else LEAD_NAME) if can else LEAD_PALE
+        else:
+            col = (GOLD if maxed or lit else CREAM) if avail else PALE
+        pill = S(86) if lead and not tag else 0
+        nm, size = _name(hd, nm, nf, int(xb - xa) - (S(70) if tag else S(18)) - pill, S(12))
+        w = hd.put(screen, hd.text(nm, "xbold", size, col, glow=0.3 if can else 0), x, y + ch * 0.28, "left", "middle")
         if tag:
             hd.put(screen, hd.text(tag, "black", S(18), tcol, glow=0.4), x + w + S(10), y + ch * 0.28, "left", "middle")
+        elif lead:
+            _pill(hd, screen, moves, x + w + S(10), y + ch * 0.28, can, moves.leader_need, S(13))
         slots = len(steps) + sum(len(g) for g in groups)
-        r, sp = _fit(hd, slots, len(groups), xb - xa - S(18), min(int(_lerp(S(11), S(17), k)), int(ch * 0.27)), S(7))
-        _command(hd, screen, moves, x, y + ch * 0.70, r, sp, steps, groups, names, states=states, held=held, bright=avail)
+        r, sp = _fit(hd, slots, len(groups), xb - xa - S(18),
+                     min(int(_lerp(S(11), S(17), k)), int(ch * (0.23 if tight else 0.27))), S(7))
+        xe = _command(hd, screen, moves, x, y + ch * (0.72 if tight else 0.70), r, sp, steps, groups, names, states=states,
+                      held=held, bright=can, plus=bool(steps))
+        when = WHEN.get(lead.get("when")) if lead else None
+        if when:                                                  # where he must be, as for a special move / où il doit être
+            t = hd.text(tr(*when), "black", S(11), GREY, glow=0)
+            if xe + S(6) + t["w"] <= xb - S(6):
+                hd.put(screen, t, xe + S(6), y + ch * (0.72 if tight else 0.70), "left", "middle")
 
 
 def _plate_dm(hd, screen, moves, lines, avail, maxed, names, who, color, x0, x1, y0, y1, now, k):
@@ -273,22 +332,34 @@ def _plate_dm(hd, screen, moves, lines, avail, maxed, names, who, color, x0, x1,
     # the names take the room of the longest, no more, so a long command keeps big arrows
     # les noms prennent la place du plus long, pas plus, pour qu'une longue commande garde de grosses flèches
     nroom = min(S(280), max(_wide(hd, nm, nf) for nm, *_ in lines) + S(4))
-    tagw, fits = S(86), []
-    for nm, steps, states, tag, tcol, groups, _ in lines:
+    tagw, fits = S(86) if not any(ln[7] for ln in lines) else S(104), []
+    for nm, steps, states, tag, tcol, groups, _, _ in lines:
         slots = len(steps) + sum(len(g) for g in groups)
         r, sp = _fit(hd, slots, len(groups), x1 - x0 - nroom - S(44) - tagw, min(int(_lerp(S(11), S(20), k)), int(ch * 0.42)), S(8))
         fits.append((r, sp, _width(slots, len(groups), r, sp)))
     xn = x0 + S(16) + nroom + max(0, (x1 - x0 - S(44) - nroom - tagw - max(f[2] for f in fits)) / 2)   # in the middle of the plate
-    for i, (nm, steps, states, tag, tcol, groups, held) in enumerate(lines):
+    for i, (nm, steps, states, tag, tcol, groups, held, lead) in enumerate(lines):
         y = top + (i + 0.5) * ch
         lit = tag is not None or any(st == "ok" for st in states)
-        col = (GOLD if maxed or lit else CREAM) if avail else PALE
-        nm, size = _name(hd, nm, nf, nroom, S(12))
-        hd.put(screen, hd.text(nm, "xbold", size, col, glow=0.35 if avail else 0), xn, y, "right", "middle")
+        can = lead["ready"] if lead else avail                    # the leader's move has its own stocks to wait for
+        if lead:
+            col = (LEADER if lit else LEAD_NAME) if can else LEAD_PALE
+        else:
+            col = (GOLD if maxed or lit else CREAM) if avail else PALE
+        nm, size = _name(hd, nm, nf if can or not lead else int(_lerp(S(16), S(30), 0.0)), nroom, S(12))
+        hd.put(screen, hd.text(nm, "xbold", size, col, glow=0.35 if can else 0), xn, y, "right", "middle")
         r, sp, _ = fits[i]
-        x = _command(hd, screen, moves, xn + S(12), y, r, sp, steps, groups, names, states=states, held=held, bright=avail)
+        x = _command(hd, screen, moves, xn + S(12), y, r, sp, steps, groups, names, states=states, held=held, bright=can,
+                     plus=bool(steps))
         if tag:
             hd.put(screen, hd.text(tag, "black", S(24), tcol, glow=0.4), x + S(8), y, "left", "middle")
+        elif lead:
+            pw = _pill(hd, screen, moves, x + S(10), y, can, moves.leader_need, S(15))
+            when = WHEN.get(lead.get("when"))
+            if when:                                              # where he must be, as for a special move / où il doit être
+                t = hd.text(tr(*when), "black", S(13), GREY if can else LEAD_PALE, glow=0)
+                if x + S(18) + pw + t["w"] <= x1 - S(10):
+                    hd.put(screen, t, x + S(18) + pw, y, "left", "middle")
 
 
 def draw_book(hd, header, screen, moves, side, vals, game, name, x0, x1, y0, y1, now, lost, health, free=None, color=CREAM):
@@ -307,6 +378,9 @@ def draw_book(hd, header, screen, moves, side, vals, game, name, x0, x1, y0, y1,
     ease[1] = now
     k = ease[0]
     lines = _states(moves, side, rows, avail, now, moves.holds(game, name))
+    lead = moves.leader_lines(side, vals, game, name)             # trial: the move of the team's leader / le coup du chef
+    if lead:
+        lines += _leader_lines(moves, side, rows, lead, moves.leader_ready(side, vals), now)
     mirrored = moves.mirror(side)
     cards = _deck(fighter_rows(game, name)[0], mirrored)
     # as much room under the last card as between the badge and the first: the cards of the desperation moves ran down
