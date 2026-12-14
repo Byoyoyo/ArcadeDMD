@@ -8,6 +8,7 @@ aucun personnage tiré d'un jeu.
 """
 
 import math
+import os
 
 from .hd_fx import Particle
 from .hd_games import BTN_A, BTN_B, CREAM, GOLD, GREY, P1C, P2C, RED, WHITE, BlazingStarScene, GameScene, _clamp, _mix, _n, draw_img
@@ -2493,6 +2494,12 @@ class AeroFightersScene(BlazingStarScene):
     def __init__(self, hd, rng=None):
         super().__init__(hd, rng)
         S = self.S
+        # Trial (ARCADEDMD_SHMUP_BIG=1): what the game tells the player in big, in a panel for each player, the stage,
+        # the boss and the end of a stage in the middle. / Essai : les infos du jeu en gros, un panneau par joueur.
+        self.big = os.environ.get("ARCADEDMD_SHMUP_BIG") == "1"
+        self.stage_at = {}                                  # score and lives of each player as the stage started
+        self.clear_t = -99.0
+        self.clear = None
         self.fx.sp.register("af_bomb", draw_img(S(44), S(22), bomb_draw))
         self.fx.sp.register("missile", draw_img(S(40), S(12), missile_draw))
         self.ground = []
@@ -2553,6 +2560,8 @@ class AeroFightersScene(BlazingStarScene):
     def update(self, vals, now):
         super().update(vals, now)
         S = self.S
+        if self.big:
+            self.big_events(vals, now)
         for e in self.enemies:                                         # what each new enemy is
             if "type" not in e:
                 odd = self.rng.random() < (0.3 if self.ODD == "heli" else 0.14)
@@ -2752,6 +2761,17 @@ class AeroFightersScene(BlazingStarScene):
         """Drawn over the planes once they are all drawn (Strikers 1945 Plus: 1P and 2P when both fly the same plane).
         / Dessiné sur les avions une fois tous dessinés."""
 
+    def pos(self, side, now):
+        if not self.big:
+            return super().pos(side, now)
+        P, S = self.ships[side], self.S
+        bx = S(640) + P["x"] * S(420)
+        by = S(150) + P["y"] * S(190)
+        k = (now - P["t_spawn"]) / 0.8
+        if 0 <= k < 1:
+            bx = S(400) + (bx - S(400)) * (1 - (1 - k) ** 3)
+        return bx, by
+
     def life_icon(self, side, vals):
         key = ("aflife", side, self.kind(vals, side))
         icon = self.imgs.get(key)
@@ -2761,10 +2781,168 @@ class AeroFightersScene(BlazingStarScene):
             self.imgs[key] = icon
         return icon
 
+    # ---------------------------------------------------------------- trial: the information of the game in big
+    def big_events(self, vals, now):
+        """The stage, the boss and the end of a stage, when the game file reads them. / Le stage, le boss, la fin de stage."""
+        ch = self.changed(vals, "boss_hp")
+        if ch:
+            was, hp = _n(ch[0]) or 0, _n(ch[1]) or 0
+            if was <= 0 < hp:
+                self.slam("WARNING", RED, now, 2.2, sub=tr("UN BOSS ARRIVE", "A BOSS IS COMING"))
+            elif was > 0 >= hp:
+                self.slam(tr("BOSS DÉTRUIT", "BOSS DESTROYED"), GOLD, now, 1.6)
+        ch = self.changed(vals, "stage_clear")
+        if ch and (_n(ch[1]) or 0) > 0:
+            rows = []
+            for side in ("p1", "p2"):
+                if side == "p2" and not self.p2_in(vals):
+                    continue
+                suf = "" if side == "p1" else "_p2"
+                at = self.stage_at.get(side, {})
+                sc, lv, bo = _n(vals.get("score" + suf)), _n(vals.get("lives" + suf)), _n(vals.get("bombs" + suf))
+                gain = (sc - at["score"]) if sc is not None and at.get("score") is not None else None
+                lost = max(0, at["lives"] - lv) if lv is not None and at.get("lives") is not None else None
+                rows.append((side, gain, bo, lost))
+            self.clear = (_n(vals.get("stage")), rows)
+            self.clear_t = now
+        ch = self.changed(vals, "stage")
+        if ch and (_n(ch[1]) or 0) > 0:
+            self.slam(f"STAGE {int(ch[1])}", GOLD, now + (3.4 if now - self.clear_t < 3.4 else 0), 1.8)
+            self.mark_stage(vals)
+        if not self.stage_at and self.p1_in(vals):
+            self.mark_stage(vals)
+
+    def mark_stage(self, vals):
+        for side in ("p1", "p2"):
+            suf = "" if side == "p1" else "_p2"
+            self.stage_at[side] = {"score": _n(vals.get("score" + suf)), "lives": _n(vals.get("lives" + suf))}
+
+    def big_panel(self, screen, eng, vals, side, now):
+        S, W, H, pg, hd = self.S, self.W, self.H, self.pg, self.hd
+        right = side == "p2"
+        suf = "_p2" if right else ""
+        acc = self.ACC[side]
+        pw_, ph_ = S(530), H - S(24)
+        x0 = W - S(12) - pw_ if right else S(12)
+        y0 = S(12)
+        box = self.imgs.get(("bigpanel", side))
+        if box is None:
+            box = self.imgs[("bigpanel", side)] = pg.Surface((pw_, ph_), pg.SRCALPHA)
+            pg.draw.rect(box, (8, 10, 20, 214), box.get_rect(), border_radius=S(22))
+            pg.draw.rect(box, acc + (255,), box.get_rect(), width=S(4), border_radius=S(22))
+            pg.draw.rect(box, acc + (255,), (S(22), 0, pw_ - S(44), S(8)), border_radius=S(4))
+        screen.blit(box, (x0, y0))
+        lx = x0 + S(32)
+        if right and not self.p2_in(vals):                             # nobody on that side: the invitation
+            word, col = self.invite(vals, now)
+            k = 0.65 + 0.35 * (0.5 + 0.5 * math.sin(now * 4))
+            hd.put(screen, hd.text(word, "stencil", S(64), col, glow=0.6), x0 + pw_ / 2, y0 + ph_ / 2, "center", "middle", alpha=k)
+            return
+        hd.put(screen, hd.text("1P" if side == "p1" else "2P", "black", S(46), acc, glow=0.4), lx, y0 + S(22), "left", "top")
+        if _n(vals.get("score" + suf)) is not None:                    # the score, as big as the panel allows
+            hd._score(screen, eng, "score" + suf, x0 + pw_ - S(32), y0 + S(14), "right", S(86))
+        rows = ((tr("VIES", "LIVES"), y0 + S(126)), (tr("BOMBES", "BOMBS"), y0 + S(232)), (tr("PUISSANCE", "POWER"), y0 + S(338)))
+        for word, y in rows:
+            self.text(screen, word, lx, y, 24, CREAM, key="xbold", glow=0)
+        lives = _n(vals.get("lives" + suf))
+        if lives is not None:                                          # lives: big planes, counted at a glance
+            key = ("biglife", side, self.kind(vals, side))
+            icon = self.imgs.get(key)
+            if icon is None:
+                icon = self.hd._surf(draw_img(S(84), S(70), self.plane_fn(side, self.kind(vals, side))))
+                icon.fill((220, 228, 240, 0), special_flags=pg.BLEND_RGBA_MAX)
+                self.imgs[key] = icon
+            n = int(max(0, lives))
+            for i in range(min(n, 4)):
+                screen.blit(icon, (int(lx + i * S(92)), y0 + S(152)))
+            if n > 4 or n == 0:
+                self.text(screen, f"x{n}", lx + min(n, 4) * S(92) + S(10), y0 + S(158), 58, WHITE if n else RED, glow=0.3)
+        bombs = _n(vals.get("bombs" + suf))
+        if bombs is not None:                                          # bombs: big, and they jump when one is spent
+            k = max(0.0, 1 - (now - self.bpop[side]) / 0.5)
+            bimg = self.img(("bigbomb", self.BOMB), S(46), S(72), bomb_icon_draw(*self.BOMB))
+            n = int(max(0, bombs))
+            for i in range(min(n, 7)):
+                screen.blit(bimg, (int(lx + i * S(56)), y0 + S(258) - int(S(10) * k)))
+            if n > 7 or n == 0:
+                self.text(screen, f"x{n}", lx + min(n, 7) * S(56) + S(10), y0 + S(262), 58, WHITE if n else RED, glow=0.3)
+        pw = _n(vals.get("power" + suf))
+        if pw is not None:                                             # the shot's power on big cases, MAX when full
+            mx = self.power_max(vals, side)
+            cw = S(78)
+            for i in range(mx):
+                on = i < int(pw)
+                pg.draw.rect(screen, (255, 206, 60) if on else (52, 42, 26), (int(lx + i * (cw + S(10))), y0 + S(372), cw, S(44)),
+                             border_radius=S(8))
+            if pw >= mx:
+                self.text(screen, "MAX", lx + mx * (cw + S(10)) + S(8), y0 + S(394), 50, GOLD, key="black", valign="middle",
+                          scale=1 + 0.08 * math.sin(now * 10))
+
+    def draw_pops(self, screen, now):
+        super().draw_pops(screen, now)
+        args = getattr(self, "_big_args", None) if self.big else None
+        if args:                                                       # the panels over the explosions of the décor
+            eng, vals, logo = args
+            self._big_args = None
+            for side in ("p1", "p2"):
+                self.big_panel(screen, eng, vals, side, now)
+            self.big_middle(screen, eng, vals, logo, now)
+
+    def big_middle(self, screen, eng, vals, logo, now):
+        S, W, pg, hd = self.S, self.W, self.pg, self.hd
+        if self.clear and now - self.clear_t < 3.4:
+            self.big_clear(screen, now)
+            return
+        hd.draw_logo(screen, logo, W / 2, S(10), S(380), S(78), now)
+        stage = _n(vals.get("stage"))
+        if stage:
+            self.label(screen, f"STAGE {int(stage)}", W / 2, S(118), 40, GOLD, key="stencil", align="center", alpha=170)
+        hp, top = _n(vals.get("boss_hp")), _n(vals.get("boss_max"))
+        if hp and hp > 0:                                              # the boss and its life, while it fights
+            bw, by = S(620), S(162)
+            k = max(0.0, min(1.0, hp / top)) if top else 1.0
+            self.pill(screen, W / 2 - bw / 2 - S(14), by - S(10), bw + S(28), S(58), 190)
+            self.text(screen, "BOSS", W / 2 - bw / 2, by + S(18), 26, RED, key="black", valign="middle", glow=0.3)
+            bx = W / 2 - bw / 2 + S(96)
+            pg.draw.rect(screen, (60, 14, 14), (int(bx), by + S(6), int(bw - S(96)), S(26)), border_radius=S(6))
+            pg.draw.rect(screen, (240, 50, 40), (int(bx), by + S(6), int((bw - S(96)) * k), S(26)), border_radius=S(6))
+
+    def big_clear(self, screen, now):
+        """The end of a stage, its account in the middle. / La fin d'un stage, son bilan au milieu."""
+        S, W, pg, hd = self.S, self.W, self.pg, self.hd
+        if True:
+            stage, rows = self.clear
+            a = min(1.0, (now - self.clear_t) / 0.25, max(0.0, (3.4 - (now - self.clear_t)) / 0.25))
+            cw = S(820)
+            band = pg.Surface((cw, self.H), pg.SRCALPHA)
+            band.fill((4, 6, 14, int(225 * a)))
+            screen.blit(band, (W / 2 - cw / 2, 0))
+            title = f"STAGE {int(stage)} CLEAR" if stage else "STAGE CLEAR"
+            hd.put(screen, hd.text(title, "stencil", S(70), GOLD, glow=0.8), W / 2, S(70), "center", "middle", alpha=a)
+            y = S(150)
+            for side, gain, bombs, lost in rows:
+                col = self.ACC[side]
+                tag = "1P" if side == "p1" else "2P"
+                hd.put(screen, hd.text(tag, "black", S(44), col), W / 2 - S(370), y, "left", "top", alpha=a)
+                if gain is not None:
+                    hd.put(screen, hd.text(f"+{gain:,}".replace(",", " "), "black", S(56), WHITE, glow=0.4), W / 2 + S(370), y - S(4),
+                           "right", "top", alpha=a)
+                bits = []
+                if bombs is not None:
+                    bits.append(tr("aucune bombe gardée", "no bomb kept") if bombs == 0 else (tr("1 bombe gardée", "1 bomb kept") if bombs == 1 else tr(f"{int(bombs)} bombes gardées", f"{int(bombs)} bombs kept")))
+                if lost is not None:
+                    bits.append(tr("aucune vie perdue", "no life lost") if lost == 0 else (tr("1 vie perdue", "1 life lost") if lost == 1 else tr(f"{int(lost)} vies perdues", f"{int(lost)} lives lost")))
+                if bits:
+                    hd.put(screen, hd.text("  ·  ".join(bits), "xbold", S(28), CREAM), W / 2 - S(370), y + S(64), "left", "top", alpha=a)
+                y += S(130)
+
     def status(self, screen, eng, vals, logo, now):
         """As in the games: 1P: and the score at the top with small planes for the lives, the bombs at the bottom in
         their frames, the power next to them. / Comme dans les jeux : 1P: et le score, les vies, les bombes en bas."""
         S, W, pg, hd = self.S, self.W, self.pg, self.hd
+        if self.big:                                                  # drawn over the explosions, see draw_pops
+            self._big_args = (eng, vals, logo)
+            return
         hd.draw_logo(screen, logo, W / 2, S(8), S(560), S(112), now)
         for side in ("p1", "p2"):
             right = side == "p2"
