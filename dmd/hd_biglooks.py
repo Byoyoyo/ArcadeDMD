@@ -487,8 +487,9 @@ class BigLooks:
                     shift = int(math.sin(yy * 0.37 + now * 90) * S(40) * (1 - kl / 0.5))
                     layer.blit(torn, (shift, yy), (0, yy, pw_, band))
                 layer.fill((255, 120, 110), special_flags=pg.BLEND_RGB_MULT)
-        for yy in range(0, ph_, S(3)):                                 # the lines of the projection
-            pg.draw.line(layer, (0, 0, 0), (0, yy), (pw_, yy))
+        gap, band = max(4, S(5)), max(2, S(2))                         # the scanlines of the projection, well marked
+        for yy in range(0, ph_, gap):
+            pg.draw.rect(layer, (0, 0, 0), (0, yy, pw_, band))
         flick = 0.88 + 0.12 * (0.5 + 0.5 * math.sin(now * 37)) * (0.5 + 0.5 * math.sin(now * 11))
         if danger:
             flick *= 0.85 + 0.15 * math.sin(now * 20)
@@ -501,6 +502,13 @@ class BigLooks:
         x0 = W - S(14) - iw if right else S(14)
         y0 = S(12) + (ph_ - ih) // 2
         glow = pg.transform.smoothscale(pg.transform.smoothscale(img, (max(1, iw // 8), max(1, ih // 8))), (iw, ih))
+        scan = self.imgs.get(("hudscan", iw, ih))
+        if scan is None:                                               # the glow keeps the lines too / le halo aussi
+            scan = self.imgs[("hudscan", iw, ih)] = pg.Surface((iw, ih))
+            scan.fill((255, 255, 255))
+            for yy in range(0, ih, gap):
+                pg.draw.rect(scan, (70, 70, 70), (0, yy, iw, band))
+        glow.blit(scan, (0, 0), special_flags=pg.BLEND_RGB_MULT)
         screen.blit(glow, (x0 + dx, y0 + dy), special_flags=pg.BLEND_RGB_ADD)   # the glow of the light / le halo
         screen.blit(glow, (x0 + dx, y0 + dy), special_flags=pg.BLEND_RGB_ADD)
         screen.blit(img, (x0 + dx, y0 + dy), special_flags=pg.BLEND_RGB_ADD)
