@@ -46,7 +46,7 @@ class BigHud:
         self.bh_a = {side: {"score": None, "gain_avg": 0.0, "floats": [], "shake": (-99.0, 0.0), "flash": (-99.0, WHITE),
                             "life_lost": (-99.0, 0), "life_new": (-99.0, 0), "bomb_out": (-99.0, 0), "bomb_new": (-99.0, 0),
                             "power_up": (-99.0, 0), "power_down": (-99.0, 0), "max_t": -99.0, "trail": None, "hit": -99.0,
-                            "combo_t": -99.0, "score_t": -99.0}
+                            "combo_t": -99.0, "score_t": -99.0, "pulse": (-99.0, 0.0)}
                      for side in ("p1", "p2")}
 
     # ------------------------------------------------------------------ what happens
@@ -121,6 +121,7 @@ class BigHud:
                 self.fx.explosion(self.W / 2 + self.rng.uniform(-220, 220) * self.S(1), self.S(230) + self.rng.uniform(-90, 90) * self.S(1),
                                   1.1, False)
                 a["flash"] = (now, GOLD)
+                a["pulse"] = (now, 0.06)
             a["gain_avg"] = avg * 0.85 + gain * 0.15
         ch = self.changed(vals, "lives" + suf)
         if ch:
@@ -128,14 +129,17 @@ class BigHud:
                 a["life_lost"] = (now, int(ch[1]))
                 a["shake"] = (now, 1.0)
                 a["flash"] = (now, RED)
+                a["pulse"] = (now, -0.08)
             elif ch[1] > ch[0]:                                        # a life won: the new plane drops in
                 a["life_new"] = (now, int(ch[1]) - 1)
                 a["flash"] = (now, (120, 255, 160))
+                a["pulse"] = (now, 0.09)
                 a["floats"] = a["floats"][-4:] + [(now, "1UP !", True)]
         ch = self.changed(vals, "bombs" + suf)
         if ch:
             if ch[1] < ch[0]:
                 a["bomb_out"] = (now, int(ch[1]))
+                a["pulse"] = (now, 0.05)
                 if a["life_lost"][0] != now:
                     a["flash"] = (now, (255, 236, 200))
             elif ch[1] > ch[0]:
@@ -151,6 +155,7 @@ class BigHud:
                 if top and lit_new >= top:
                     a["max_t"] = now
                     a["flash"] = (now, GOLD)
+                    a["pulse"] = (now, 0.08)
             else:
                 a["power_down"] = (now, lit_new)
         for k in ("energy", "health"):
@@ -215,16 +220,33 @@ class BigHud:
                 break
         return out[:3]
 
+    def bh_widths(self, vals, now):
+        """Each panel's width follows the game: a player alone gets a wider panel, the empty side shrinks to leave room
+        to the fight. / La largeur suit la partie : un joueur seul a plus large, le côté vide se resserre."""
+        S = self.S
+        one, two = self.p1_in(vals), self.p2_in(vals)
+        if one and two:
+            tw = {"p1": 530, "p2": 530}
+        elif one or two:
+            tw = {"p1": 600 if one else 340, "p2": 600 if two else 340}
+        else:
+            tw = {"p1": 470, "p2": 470}
+        cur = getattr(self, "bh_w", None) or {k: float(v) for k, v in tw.items()}
+        dt = max(0.0, min(0.1, now - getattr(self, "bh_w_t", now)))
+        for k in cur:
+            cur[k] += (tw[k] - cur[k]) * min(1.0, dt * 6)
+        self.bh_w, self.bh_w_t = cur, now
+        return {k: S(int(round(v / 8.0)) * 8) for k, v in cur.items()}
+
     def bh_panel(self, screen, eng, vals, side, now):
-        """A player's panel, alive: drawn on its own pane, then laid with its shake. / Le panneau d'un joueur, vivant."""
+        """A player's panel, alive: drawn on its own pane, then laid with its blow and its swell. / Le panneau, vivant."""
         S, W, H, pg = self.S, self.W, self.H, self.pg
         right = side == "p2"
-        pw_, ph_ = S(530), H - S(24)
-        x0 = W - S(12) - pw_ if right else S(12)
+        pw_, ph_ = self.bh_widths(vals, now)[side], H - S(24)
         y0 = S(12)
-        pane = self.imgs.get(("bigpane", side))
+        pane = self.imgs.get(("bigpane", side, pw_))
         if pane is None:
-            pane = self.imgs[("bigpane", side)] = pg.Surface((pw_, ph_), pg.SRCALPHA)
+            pane = self.imgs[("bigpane", side, pw_)] = pg.Surface((pw_, ph_), pg.SRCALPHA)
         pane.fill((0, 0, 0, 0))
         self.bh_panel_body(pane, eng, vals, side, now, pw_, ph_)
         a = self.bh_a[side]
@@ -235,24 +257,37 @@ class BigHud:
             d = (1 - k / 0.55) ** 2 * amp
             dx = int(math.sin(k * 70) * S(18) * d)
             dy = int(math.cos(k * 53) * S(9) * d)
-        screen.blit(pane, (x0 + dx, y0 + dy))
+        pt, pk = a["pulse"]                                            # the swell: big news makes the panel grow
+        kp = now - pt
+        z = 1.0 + (pk * math.exp(-kp * 5) * math.cos(kp * 16) if kp < 0.9 else 0.0)
+        lives = _n(vals.get("lives" + ("_p2" if right else "")))
+        if lives is not None and int(lives) == 1 and (self.p2_in(vals) if right else self.p1_in(vals)):
+            z += 0.015 + 0.015 * math.sin(now * 7)                     # the last life: the panel breathes
+        if abs(z - 1) > 0.004:
+            img = pg.transform.smoothscale(pane, (int(pw_ * z), int(ph_ * z)))
+        else:
+            img, z = pane, 1.0
+        iw, ih = img.get_size()
+        x0 = W - S(12) - iw if right else S(12)                       # it grows towards the middle / il grandit vers le milieu
+        screen.blit(img, (x0 + dx, int(y0 + (ph_ - ih) / 2) + dy))
 
     def bh_panel_body(self, scr, eng, vals, side, now, pw_, ph_):
         from .hd_games3 import bomb_icon_draw
+        from .hd_bigframe import Frames, style_of
         S, pg, hd = self.S, self.pg, self.hd
         right = side == "p2"
         suf = "_p2" if right else ""
         acc = self.ACC[side]
         a = self.bh_a[side]
-        box = self.imgs.get(("bigpanel", side))
-        if box is None:
-            box = self.imgs[("bigpanel", side)] = pg.Surface((pw_, ph_), pg.SRCALPHA)
-            pg.draw.rect(box, (8, 10, 20, 255), box.get_rect(), border_radius=S(22))
-        scr.blit(box, (0, 0))
-        lx = S(32)
+        frames = getattr(self, "bh_frames", None)
+        if frames is None:
+            frames = self.bh_frames = Frames(pg, S, self.imgs)
+        style = style_of(self.key, self.hd_opts)
+        scr.blit(frames.background(style, pw_, ph_, side), (0, 0))
+        lx = S(48) if style == "gothic" else S(36)
         lives = _n(vals.get("lives" + suf))
-        last = lives is not None and int(lives) == 1
-        # the frame: the player's colour, a flash of what happened, red and beating on the last life
+        here = self.p2_in(vals) if right else self.p1_in(vals)
+        last = here and lives is not None and int(lives) == 1
         fk = max(0.0, 1 - (now - a["flash"][0]) / 0.45)
         col = acc
         if last:
@@ -263,28 +298,31 @@ class BigHud:
             glow = pg.Surface((pw_, ph_), pg.SRCALPHA)
             glow.fill(tuple(int(c * 0.28 * fk) for c in a["flash"][1]))
             scr.blit(glow, (0, 0), special_flags=pg.BLEND_RGB_ADD)
-        width = S(4) + int(S(4) * fk) + (S(2) if last else 0)
-        pg.draw.rect(scr, col, scr.get_rect(), width=width, border_radius=S(22))
-        pg.draw.rect(scr, col, (S(22), 0, pw_ - S(44), S(8) + int(S(4) * fk)), border_radius=S(4))
         self.bh_shine(scr, now, pw_, ph_, side)
+        self.bh_style, self.bh_col, self.bh_fk, self.bh_last = style, col, fk, last
         mode = vals.get(side + "_mode")
         if (right and not self.p2_in(vals)) or (not right and not self.p1_in(vals)):   # nobody on that side
             word, wc = self.invite(vals, now)
             k = 0.65 + 0.35 * (0.5 + 0.5 * math.sin(now * 4))
-            hd.put(scr, hd.text(word, "stencil", S(64), wc, glow=0.6), pw_ / 2, ph_ / 2, "center", "middle", alpha=k,
-                   scale=1 + 0.04 * math.sin(now * 4))
+            narrow = pw_ < S(420)
+            for i, part in enumerate(word.split(" ", 1) if narrow and " " in word else [word]):
+                yy = ph_ / 2 + (i - (0.5 if narrow and " " in word else 0)) * S(70)
+                hd.put(scr, hd.text(part, "stencil", S(64), wc, glow=0.6), pw_ / 2, yy, "center", "middle", alpha=k,
+                       scale=1 + 0.04 * math.sin(now * 4))
+            frames.frame(scr, style, col, fk, False, now, side)
             return
-        hd.put(scr, hd.text("1P" if side == "p1" else "2P", "black", S(46), acc, glow=0.4), lx, S(34), "left", "top")
+        hd.put(scr, hd.text("1P" if side == "p1" else "2P", "black", S(40), acc, glow=0.4), lx, S(30), "left", "top")
         self.bh_score(scr, vals, side, suf, now, pw_)
         if mode == 2:                                                  # the game waits for a coin to continue
             k = 0.6 + 0.4 * (0.5 + 0.5 * math.sin(now * 6))
             hd.put(scr, hd.text("CONTINUE ?", "stencil", S(70), GOLD, glow=0.7), pw_ / 2, S(270), "center", "middle", alpha=k,
                    scale=1 + 0.06 * math.sin(now * 6))
+            frames.frame(scr, style, col, fk, False, now, side)
             return
         names = {"lives": tr("VIES", "LIVES"), "bombs": tr("BOMBES", "BOMBS"), "power": tr("PUISSANCE", "POWER"),
                  "energy": tr("ÉNERGIE", "ENERGY"), "health": tr("ÉNERGIE", "ENERGY"), "combo": "COMBO", "hits": "HITS"}
         for i, what in enumerate(self.bh_rows(vals, suf)):
-            y = S(126) + i * S(106)
+            y = S(132) + i * S(96)
             v = _n(vals.get(what + suf))
             label, lc = names[what], CREAM
             if what == "lives" and last:
@@ -307,6 +345,7 @@ class BigHud:
                 cc = (int(120 + 135 * heat), int(220 - 120 * heat), int(255 - 215 * heat))
                 self.text(scr, f"{int(v)}", lx, y + S(28), 64, cc, key="black", glow=0.4 + 0.4 * k, scale=1 + 0.35 * k)
         self.bh_floats(scr, side, now, pw_)
+        frames.frame(scr, style, col, fk, last, now, side)
 
     def bh_shine(self, scr, now, pw_, ph_, side):
         """Now and then a light runs across the panel. / De temps en temps une lumière traverse le panneau."""
@@ -340,7 +379,12 @@ class BigHud:
         big = any(f[2] and now - f[0] < 0.3 for f in a["floats"] if not isinstance(f[1], str))
         sc = 1 + (0.22 if big else 0.08) * k
         col = (255, 236, 160) if k > 0.6 else (255, 186, 52)
-        hd.put(scr, hd.text(str(int(round(shown))), "black", S(80), col, glow=0.3 + 0.5 * k), pw_ - S(32), S(26), "right", "top", scale=sc)
+        size = S(104) if pw_ >= S(560) else S(96)
+        txt = hd.text(str(int(round(shown))), "black", size, col, glow=0.3 + 0.5 * k)
+        room = pw_ - S(130)
+        if txt["w"] * sc > room:                                       # a long score keeps inside the panel
+            sc = room / txt["w"]
+        hd.put(scr, txt, pw_ - S(32), S(16), "right", "top", scale=sc)
 
     def bh_floats(self, scr, side, now, pw_):
         """The points won rise from the score and fade. / Les points gagnés montent du score et s'effacent."""
@@ -352,7 +396,7 @@ class BigHud:
             txt = what if isinstance(what, str) else f"+{int(what)}"
             col = (120, 255, 160) if isinstance(what, str) else (GOLD if big else WHITE)
             sc = 1.7 - 0.7 * min(1.0, k / 0.15)                    # it lands under the score, then fades
-            hd.put(scr, hd.text(txt, "black", S(40), col, glow=0.6), pw_ - S(34), S(108) + k * S(8),
+            hd.put(scr, hd.text(txt, "black", S(40), col, glow=0.6), pw_ - S(34), S(116) + k * S(8),
                    "right", "top", alpha=max(0.0, min(1.0, (1.0 - k) / 0.35)), scale=sc)
 
     def bh_burst(self, scr, x, y, k, col, r0, r1, n=10):
@@ -608,7 +652,8 @@ class BigHud:
         """A popup kept between the two big panels. / Une annonce gardée entre les deux panneaux."""
         if not getattr(self, "bh_on", False):
             return x
-        lo, hi = self.S(560) + half, self.W - self.S(560) - half
+        w = getattr(self, "bh_w", None) or {"p1": 530, "p2": 530}
+        lo, hi = self.S(w["p1"] + 30) + half, self.W - self.S(w["p2"] + 30) - half
         return min(max(x, lo), hi) if lo <= hi else self.W / 2
 
     def bh_draw(self, screen, eng, vals, logo, now):
