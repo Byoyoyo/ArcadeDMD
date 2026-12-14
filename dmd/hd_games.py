@@ -19,6 +19,7 @@ from PIL import Image, ImageDraw
 from . import hd_themes
 from .hd_bg import Backdrop
 from .hd_coin import CoinDoors, coin_rates
+from .hd_bighud import BigHud
 from .hd_credits import CreditsBar
 from .hd_fx import FIRE, FIRE_HOT, FX
 from .i18n import tr
@@ -288,6 +289,8 @@ class GameScene:
             yy = y - rise * self.s * (1 - (1 - k) ** 2)
             pop = 1.0 + 0.45 * max(0.0, 1 - k / 0.12)
             fade = 1.0 if k < 0.7 else max(0.0, (1 - k) / 0.3)
+            if getattr(self, "bh_on", False):                          # between the big panels / entre les grands panneaux
+                x = self.bh_x(x, self.S(size) * len(str(text)) * 0.5)
             self.label(screen, text, x, yy, size, color, key=key, align="center", glow=0.5, alpha=170, scale=round(pop * 20) / 20,
                        fade=fade)
         self.pops = keep
@@ -359,6 +362,8 @@ class GameScene:
             fade = 1.0 if k < 0.7 else max(0.0, (1 - k) / 0.3)
             cw, ch, gap = S(30 if total <= 6 else 22), S(20), S(8)
             w = total * cw + (total - 1) * gap
+            if getattr(self, "bh_on", False):
+                x = self.bh_x(x, w / 2 + S(12))
             self.pill(screen, x - w / 2 - S(12), yy - ch / 2 - S(8), w + S(24), ch + S(16), int(170 * fade) // 10 * 10)
             full = lit >= total
             for i in range(total):
@@ -553,6 +558,8 @@ class GameScene:
                 self.prev = {k: v for k, v in vals.items() if _n(v) is not None}
                 self.restart(vals, now)
             self.update(vals, now)
+            if getattr(self, "bh_on", False):                   # trial: the game's information in big (hd_bighud)
+                self.bh_events(vals, now)
         self.was_idle = idle
         self.prev = {k: v for k, v in vals.items() if _n(v) is not None}
         ox, oy = self.fx.offset()
@@ -581,6 +588,8 @@ class GameScene:
                     self.label(target, "CONTINUE ?", x, self.S(self.CONTINUE_Y), 60, GOLD, key="stencil", align="center", alpha=190, fade=k)
         self.fx.draw(target, "front")
         self.draw_pops(target, now)
+        if getattr(self, "bh_on", False) and not idle:
+            self.bh_draw(target, eng, vals, logo, now)
         self.draw_banner(target, now)
         self.fx.draw_flash(target)
         if target is not screen:
@@ -625,7 +634,7 @@ def drone_draw(d, W, H):
     d.ellipse([0.16 * W, 0.4 * H, 0.24 * W, 0.48 * H], fill=(255, 220, 200, 255))
 
 
-class BlazingStarScene(GameScene):
+class BlazingStarScene(BigHud, GameScene):
     THEME = "space"
     SHADE = (110, 120)
     EXPLOSIONS = True
@@ -636,6 +645,7 @@ class BlazingStarScene(GameScene):
 
     def __init__(self, hd, rng=None):
         super().__init__(hd, rng)
+        self.bh_setup()
         self.ships = {side: {"x": 0.25, "y": 0.3 if side == "p1" else 0.75, "tx": 0.3, "ty": 0.5, "next": 0.0, "vy": 0.0,
                              "t_dead": -99.0, "t_spawn": -99.0, "fire": 0.0, "in": False} for side in ("p1", "p2")}
         self.enemies = []
@@ -701,6 +711,13 @@ class BlazingStarScene(GameScene):
 
     def pos(self, side, now):
         P, S = self.ships[side], self.S
+        if self.bh_on:                                                # between the two big panels / entre les deux panneaux
+            bx = S(640) + P["x"] * S(420)
+            by = S(150) + P["y"] * S(190)
+            k = (now - P["t_spawn"]) / 0.8
+            if 0 <= k < 1:
+                bx = S(400) + (bx - S(400)) * (1 - (1 - k) ** 3)
+            return bx, by
         bx = S(170) + P["x"] * S(640)
         by = S(self.ZONE[0]) + P["y"] * S(self.ZONE[1] - self.ZONE[0])
         k = (now - P["t_spawn"]) / 0.8                               # comes back in from the left
@@ -813,6 +830,8 @@ class BlazingStarScene(GameScene):
             if now - T.get("shown_at", -9.0) > 0.2 or k > 0.3:            # the counter moves five times a second / cinq fois par seconde
                 T["shown"], T["shown_at"] = T["total"], now
             x = self.W * ((0.3 if side == "p1" else 0.7) if both else 0.5)
+            if getattr(self, "bh_on", False):
+                x = self.bh_x(self.W * ((0.42 if side == "p1" else 0.58) if both else 0.5), self.S(170))
             fade = 1.0 if k < 1.0 else max(0.0, (1.4 - k) / 0.4)
             self.label(screen, f"BONUS +{int(T['shown'])}", x, self.S(212), 54, GOLD, key="black", align="center", glow=0.6, alpha=190,
                        fade=fade)

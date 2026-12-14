@@ -137,6 +137,7 @@
     }
   },
   "hd": {
+    "big": {"stage": "round", "note": "trial of the big panels (ARCADEDMD_SHMUP_BIG=1): the value that holds the stage"},
     "scene": "feversos"
   },
   "activity": {

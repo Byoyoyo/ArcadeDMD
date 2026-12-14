@@ -100,7 +100,8 @@
         "type": "u8",
         "mame_only": true,
         "note": "the boss WARNING (not 0 while it shows), not in the cheat databases, to find with RAM captures taken during the WARNING"
-      }
+      },
+      "_stage": {"addr": "0x9221A9", "type": "u8", "mame_only": true, "add": 1, "min": 1, "note": "the stage, the value read plus one (MAME cheat database, Select Starting Stage, marked buggy there); the game starts the stage from it, to be checked in a game that changes stage"}
     }
   },
   "activity": {
@@ -110,6 +111,7 @@
     "note": "no BIOS says who plays: player 1 plays while these values move, as long as one of the moving ones is read (lives or bombs alone change too seldom)"
   },
   "hd": {
+    "big": {"stage": "_stage", "note": "trial of the big panels (ARCADEDMD_SHMUP_BIG=1): the value that holds the stage"},
     "scene": "1944"
   },
   "demo": {

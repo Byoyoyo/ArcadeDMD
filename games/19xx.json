@@ -64,7 +64,8 @@
         "type": "bcd",
         "bytes": 4,
         "note": "player 2 score, learn it with learn.bat in a two-player game (score2=...)"
-      }
+      },
+      "_stage": {"addr": "0xFF4DD4", "type": "u8", "add": 1, "min": 1, "note": "the stage, the value read plus one (MAME cheat database, Select the Starting Level); to be checked in a game that changes stage"}
     }
   },
   "derived": {
@@ -84,6 +85,7 @@
     "note": "no BIOS says who plays: player 1 plays while these values move, as long as one of the moving ones is read (lives or bombs alone change too seldom)"
   },
   "hd": {
+    "big": {"stage": "_stage", "note": "trial of the big panels (ARCADEDMD_SHMUP_BIG=1): the value that holds the stage"},
     "scene": "19xx"
   },
   "demo": {
