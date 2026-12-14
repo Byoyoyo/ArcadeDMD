@@ -8,6 +8,11 @@ aucun personnage tiré d'un jeu.
 """
 
 import math
+from pathlib import Path
+
+from PIL import Image
+
+from . import hd_af2
 
 from .hd_fx import Particle
 from .hd_games import BTN_A, BTN_B, CREAM, GOLD, GREY, P1C, P2C, RED, WHITE, BlazingStarScene, GameScene, _clamp, _mix, _n, draw_img
@@ -2592,12 +2597,15 @@ class AeroFightersScene(BlazingStarScene):
         """Where a tank drives: a lane of an avenue of the city. / Où roule un char : une voie d'une avenue."""
         return self.S(self.rng.choice([(a + k * 11.5) for a in AF_AVENUES for k in (-1, 1)]))
 
+    def nose_offset(self, side):
+        return self.S(80)
+
     def _fire(self, side, pw, now):
         """Shots like in the games: thick bright bolts, more of them with the power. / Des tirs épais et lumineux."""
         x, y = self.pos(side, now)
         fx, S = self.fx, self.S
         col = self.SHOT[side]
-        mx = x + S(80)
+        mx = x + self.nose_offset(side)
         end = self.W + S(60)
         fx.muzzle(mx, y, 1, 0.6, col)
         lanes = (0,) if pw <= 0 else ((-1, 1) if pw == 1 else (-1, 0, 1))
@@ -2739,14 +2747,18 @@ class AeroFightersScene(BlazingStarScene):
             screen.blit(sh, (int(x + S(64) - sh.get_width() / 2), int(y + S(44) - sh.get_height() / 2)))
         for side, kind, x, y in planes:
             P = self.ships[side]
-            if not self.PROP:                                          # jet engines
-                for dy in ((-S(9), S(9)) if side == "p1" else (-S(4), S(4))):
-                    fl = sp.streak(S(40) + S(6) * math.sin(now * 40 + dy), S(9), (255, 170, 90), 0, 10)
-                    screen.blit(fl, (int(x - S(74) - fl.get_width()), int(y + dy - fl.get_height() / 2)), special_flags=add)
+            if not self.PROP:
+                self.exhaust(screen, side, kind, x, y, now)
             img = self.rotated(("planer", side, kind), self.plane_surf(side, kind), _clamp(-P["vy"] * 8, -14, 14), 2)
             screen.blit(img, (int(x - img.get_width() / 2), int(y - img.get_height() / 2)))
         self.plane_tags(screen, vals, planes, now)
         self.status(screen, eng, vals, logo, now)
+
+    def exhaust(self, screen, side, kind, x, y, now):
+        S = self.S
+        for dy in ((-S(9), S(9)) if side == "p1" else (-S(4), S(4))):
+            fl = self.fx.sp.streak(S(40) + S(6) * math.sin(now * 40 + dy), S(9), (255, 170, 90), 0, 10)
+            screen.blit(fl, (int(x - S(74) - fl.get_width()), int(y + dy - fl.get_height() / 2)), special_flags=self.pg.BLEND_RGB_ADD)
 
     def plane_tags(self, screen, vals, planes, now):
         """Drawn over the planes once they are all drawn (Strikers 1945 Plus: 1P and 2P when both fly the same plane).
@@ -2837,6 +2849,77 @@ class AeroFightersScene(BlazingStarScene):
 
 class AeroFighters2Scene(AeroFightersScene):
     THEME = "af_city"
+
+    def __init__(self, hd, rng=None):
+        super().__init__(hd, rng)
+        self.personal = Path(hd.root) / "sprites" / "sonicwi2"
+        self.active_planes = {"p1": None, "p2": None}
+
+    def always(self, vals, now):
+        super().always(vals, now)
+        for side in self.active_planes:
+            self.active_planes[side] = self.kind(vals, side)
+
+    def pos(self, side, now):
+        x, y = super().pos(side, now)
+        if self.ships["p1"]["in"] and self.ships["p2"]["in"]:
+            # Separate the aircraft even with both sticks held the same way.
+            y = self.S(173 if side == "p1" else 305) + (y - self.S(245)) * .10
+        return x, y
+
+    @staticmethod
+    def _load_image(path):
+        try:
+            with Image.open(path) as source:
+                return source.convert("RGBA")
+        except (OSError, ValueError):
+            return None
+
+    def kind(self, vals, side):
+        model = vals.get("plane" if side == "p1" else "plane_p2")
+        if vals.get("stage_index") == 255 or type(model) is not int or model not in range(len(hd_af2.MODELS)):
+            return None
+        return model, self.p1_in(vals) and self.p2_in(vals)
+
+    def plane_surf(self, side, kind, shadow=False):
+        if kind is not None:
+            key = ("planeimg", side, kind)
+            if key not in self.imgs:
+                model, duo = kind
+                art = self._load_image(self.personal / f"plane_{model}.png")
+                if art is None:
+                    art = self._load_image(self.personal / f"plane_{side}.png")
+                if art is None:
+                    art = hd_af2.aircraft(model)
+                w, h = (160, 104) if duo else (205, 136)
+                factor = min(self.S(w) / art.width, self.S(h) / art.height)
+                size = max(1, round(art.width * factor)), max(1, round(art.height * factor))
+                scale = self.pg.transform.scale if factor >= 1 else self.pg.transform.smoothscale
+                self.imgs[key] = scale(self.hd._surf(art), size)
+        return super().plane_surf(side, kind, shadow)
+
+    def nose_offset(self, side):
+        kind = self.active_planes[side]
+        if kind is None:
+            return super().nose_offset(side)
+        return self.plane_surf(side, kind).get_width() // 2
+
+    def exhaust(self, screen, side, kind, x, y, now):
+        if kind is None:
+            return super().exhaust(screen, side, kind, x, y, now)
+        model, duo = kind
+        jet = self.plane_surf(side, kind)
+        w = jet.get_width()
+        a = math.radians(round(_clamp(-self.ships[side]["vy"] * 8, -14, 14) / 2) * 2)
+        back = w * (0.32 if model == 4 else 0.36 if model == 7 else 0.46)
+        separation = (10, 7, 4, 10, 14, 0, 0, 7)[model] * w / 140
+        for offset in ((-separation, separation) if separation else (0,)):
+            dx = -back * math.cos(a) + offset * math.sin(a)
+            dy = back * math.sin(a) + offset * math.cos(a)
+            length = self.S((30 if duo else 39) + 5 * math.sin(now * 40 + offset))
+            fl = self.fx.sp.streak(length, self.S(8 if duo else 10), (255, 170, 90), 0, 10)
+            screen.blit(fl, (int(x + dx - fl.get_width()), int(y + dy - fl.get_height() / 2)),
+                        special_flags=self.pg.BLEND_RGB_ADD)
 
 
 class AeroFighters3Scene(AeroFightersScene):

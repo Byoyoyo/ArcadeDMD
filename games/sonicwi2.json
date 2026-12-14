@@ -19,6 +19,9 @@
  "memory": {
   "cpu": ":maincpu",
   "values": {
+   "plane": {"addr": "0x10E41F", "type": "u8", "note": "player 1's plane once chosen, in RAM order (not the grid's): 0 F-14, 1 F-15, 2 Rafale, 3 YF-23, 4 A-10, 5 FRS2, 6 FS-X, 7 F-117; checked under MAME (HD scene)"},
+   "plane_p2": {"addr": "0x10E481", "type": "u8", "note": "player 2's plane once chosen, same numbers as player 1's; both are left aside while stage_index is 255 (HD scene)"},
+   "stage_index": {"addr": "0x10E411", "type": "u8", "note": "stage from 0: 255 while the planes are chosen, 0 in Kyoto, 1 on leaving the station (MAME 0.277)"},
    "score": {
     "addr": "0x10E436",
     "type": "bcd",
