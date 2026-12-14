@@ -43,6 +43,11 @@ class BigHud:
         self.bh_clear_t = -99.0
         self.bh_clear_data = None
         self.bh_bomb = {"p1": -99.0, "p2": -99.0}
+        self.bh_a = {side: {"score": None, "gain_avg": 0.0, "floats": [], "shake": (-99.0, 0.0), "flash": (-99.0, WHITE),
+                            "life_lost": (-99.0, 0), "life_new": (-99.0, 0), "bomb_out": (-99.0, 0), "bomb_new": (-99.0, 0),
+                            "power_up": (-99.0, 0), "power_down": (-99.0, 0), "max_t": -99.0, "trail": None, "hit": -99.0,
+                            "combo_t": -99.0, "score_t": -99.0}
+                     for side in ("p1", "p2")}
 
     # ------------------------------------------------------------------ what happens
     def bh_stage_key(self):
@@ -97,6 +102,68 @@ class BigHud:
             self.bh_mark_stage(vals)
         if not self.bh_stage_at and self.p1_in(vals):
             self.bh_mark_stage(vals)
+        for side, suf in (("p1", ""), ("p2", "_p2")):
+            self.bh_side_events(vals, side, suf, now)
+
+    def bh_side_events(self, vals, side, suf, now):
+        """What makes a panel move: points won, a life lost or won, a bomb spent or won, the shot growing, the energy
+        falling. / Ce qui fait bouger un panneau : les points gagnés, une vie perdue ou gagnée, une bombe, la puissance."""
+        a = self.bh_a[side]
+        ch = self.changed(vals, "score" + suf)
+        if ch and ch[1] > ch[0]:
+            gain = ch[1] - ch[0]
+            avg = a["gain_avg"] or gain
+            if gain >= max(3 * avg, 1000) and a["gain_avg"]:            # only a big win rises from the score
+                a["floats"] = [f for f in a["floats"] if now - f[0] < 1.0][-1:] + [(now, gain, True)]
+            a["score_t"] = now
+            if gain >= max(8 * avg, 2000) and a["gain_avg"]:            # a big enemy down: the screen feels it
+                self.fx.shake(min(16, 6 + gain / avg), 0.45)
+                self.fx.explosion(self.W / 2 + self.rng.uniform(-220, 220) * self.S(1), self.S(230) + self.rng.uniform(-90, 90) * self.S(1),
+                                  1.1, False)
+                a["flash"] = (now, GOLD)
+            a["gain_avg"] = avg * 0.85 + gain * 0.15
+        ch = self.changed(vals, "lives" + suf)
+        if ch:
+            if ch[1] < ch[0]:                                          # a life lost: the panel takes the blow
+                a["life_lost"] = (now, int(ch[1]))
+                a["shake"] = (now, 1.0)
+                a["flash"] = (now, RED)
+            elif ch[1] > ch[0]:                                        # a life won: the new plane drops in
+                a["life_new"] = (now, int(ch[1]) - 1)
+                a["flash"] = (now, (120, 255, 160))
+                a["floats"] = a["floats"][-4:] + [(now, "1UP !", True)]
+        ch = self.changed(vals, "bombs" + suf)
+        if ch:
+            if ch[1] < ch[0]:
+                a["bomb_out"] = (now, int(ch[1]))
+                if a["life_lost"][0] != now:
+                    a["flash"] = (now, (255, 236, 200))
+            elif ch[1] > ch[0]:
+                a["bomb_new"] = (now, int(ch[1]) - 1)
+        ch = self.changed(vals, "power" + suf)
+        if ch:
+            try:
+                lit_new, top = self.power_cases(vals, side, ch[1])
+            except Exception:
+                lit_new, top = int(ch[1]), None
+            if ch[1] > ch[0]:
+                a["power_up"] = (now, max(0, lit_new - 1))
+                if top and lit_new >= top:
+                    a["max_t"] = now
+                    a["flash"] = (now, GOLD)
+            else:
+                a["power_down"] = (now, lit_new)
+        for k in ("energy", "health"):
+            ch = self.changed(vals, k + suf)
+            if ch and ch[1] < ch[0]:
+                a["hit"] = now
+                a["shake"] = (now, 0.45)
+            if ch:
+                break
+        for k in ("combo", "hits"):
+            ch = self.changed(vals, k + suf)
+            if ch and ch[1] > ch[0]:
+                a["combo_t"] = now
 
     def bh_mark_stage(self, vals):
         for side in ("p1", "p2"):
@@ -149,81 +216,297 @@ class BigHud:
         return out[:3]
 
     def bh_panel(self, screen, eng, vals, side, now):
-        from .hd_games3 import bomb_icon_draw
-        S, W, H, pg, hd = self.S, self.W, self.H, self.pg, self.hd
+        """A player's panel, alive: drawn on its own pane, then laid with its shake. / Le panneau d'un joueur, vivant."""
+        S, W, H, pg = self.S, self.W, self.H, self.pg
         right = side == "p2"
-        suf = "_p2" if right else ""
-        acc = self.ACC[side]
         pw_, ph_ = S(530), H - S(24)
         x0 = W - S(12) - pw_ if right else S(12)
         y0 = S(12)
+        pane = self.imgs.get(("bigpane", side))
+        if pane is None:
+            pane = self.imgs[("bigpane", side)] = pg.Surface((pw_, ph_), pg.SRCALPHA)
+        pane.fill((0, 0, 0, 0))
+        self.bh_panel_body(pane, eng, vals, side, now, pw_, ph_)
+        a = self.bh_a[side]
+        t0, amp = a["shake"]
+        k = now - t0
+        dx = dy = 0
+        if k < 0.55:                                                   # the blow: the panel jumps and settles
+            d = (1 - k / 0.55) ** 2 * amp
+            dx = int(math.sin(k * 70) * S(18) * d)
+            dy = int(math.cos(k * 53) * S(9) * d)
+        screen.blit(pane, (x0 + dx, y0 + dy))
+
+    def bh_panel_body(self, scr, eng, vals, side, now, pw_, ph_):
+        from .hd_games3 import bomb_icon_draw
+        S, pg, hd = self.S, self.pg, self.hd
+        right = side == "p2"
+        suf = "_p2" if right else ""
+        acc = self.ACC[side]
+        a = self.bh_a[side]
         box = self.imgs.get(("bigpanel", side))
         if box is None:
             box = self.imgs[("bigpanel", side)] = pg.Surface((pw_, ph_), pg.SRCALPHA)
             pg.draw.rect(box, (8, 10, 20, 255), box.get_rect(), border_radius=S(22))
-            pg.draw.rect(box, acc + (255,), box.get_rect(), width=S(4), border_radius=S(22))
-            pg.draw.rect(box, acc + (255,), (S(22), 0, pw_ - S(44), S(8)), border_radius=S(4))
-        screen.blit(box, (x0, y0))
-        lx = x0 + S(32)
+        scr.blit(box, (0, 0))
+        lx = S(32)
+        lives = _n(vals.get("lives" + suf))
+        last = lives is not None and int(lives) == 1
+        # the frame: the player's colour, a flash of what happened, red and beating on the last life
+        fk = max(0.0, 1 - (now - a["flash"][0]) / 0.45)
+        col = acc
+        if last:
+            beat = 0.5 + 0.5 * math.sin(now * 7)
+            col = tuple(int(c + (r - c) * beat) for c, r in zip(acc, RED))
+        if fk > 0:
+            col = tuple(int(c + (f - c) * fk) for c, f in zip(col, a["flash"][1]))
+            glow = pg.Surface((pw_, ph_), pg.SRCALPHA)
+            glow.fill(tuple(int(c * 0.28 * fk) for c in a["flash"][1]))
+            scr.blit(glow, (0, 0), special_flags=pg.BLEND_RGB_ADD)
+        width = S(4) + int(S(4) * fk) + (S(2) if last else 0)
+        pg.draw.rect(scr, col, scr.get_rect(), width=width, border_radius=S(22))
+        pg.draw.rect(scr, col, (S(22), 0, pw_ - S(44), S(8) + int(S(4) * fk)), border_radius=S(4))
+        self.bh_shine(scr, now, pw_, ph_, side)
         mode = vals.get(side + "_mode")
         if (right and not self.p2_in(vals)) or (not right and not self.p1_in(vals)):   # nobody on that side
-            word, col = self.invite(vals, now)
+            word, wc = self.invite(vals, now)
             k = 0.65 + 0.35 * (0.5 + 0.5 * math.sin(now * 4))
-            hd.put(screen, hd.text(word, "stencil", S(64), col, glow=0.6), x0 + pw_ / 2, y0 + ph_ / 2, "center", "middle", alpha=k)
+            hd.put(scr, hd.text(word, "stencil", S(64), wc, glow=0.6), pw_ / 2, ph_ / 2, "center", "middle", alpha=k,
+                   scale=1 + 0.04 * math.sin(now * 4))
             return
-        hd.put(screen, hd.text("1P" if side == "p1" else "2P", "black", S(46), acc, glow=0.4), lx, y0 + S(34), "left", "top")
-        if _n(vals.get("score" + suf)) is not None:                    # the score, as big as the panel allows
-            hd._score(screen, eng, "score" + suf, x0 + pw_ - S(32), y0 + S(26), "right", S(80))
+        hd.put(scr, hd.text("1P" if side == "p1" else "2P", "black", S(46), acc, glow=0.4), lx, S(34), "left", "top")
+        self.bh_score(scr, vals, side, suf, now, pw_)
         if mode == 2:                                                  # the game waits for a coin to continue
             k = 0.6 + 0.4 * (0.5 + 0.5 * math.sin(now * 6))
-            hd.put(screen, hd.text("CONTINUE ?", "stencil", S(70), GOLD, glow=0.7), x0 + pw_ / 2, y0 + S(270), "center", "middle", alpha=k)
+            hd.put(scr, hd.text("CONTINUE ?", "stencil", S(70), GOLD, glow=0.7), pw_ / 2, S(270), "center", "middle", alpha=k,
+                   scale=1 + 0.06 * math.sin(now * 6))
             return
         names = {"lives": tr("VIES", "LIVES"), "bombs": tr("BOMBES", "BOMBS"), "power": tr("PUISSANCE", "POWER"),
                  "energy": tr("ÉNERGIE", "ENERGY"), "health": tr("ÉNERGIE", "ENERGY"), "combo": "COMBO", "hits": "HITS"}
         for i, what in enumerate(self.bh_rows(vals, suf)):
-            y = y0 + S(126) + i * S(106)
-            self.text(screen, names[what], lx, y, 24, CREAM, key="xbold", glow=0)
+            y = S(126) + i * S(106)
             v = _n(vals.get(what + suf))
-            if what == "lives":                                        # big planes, counted at a glance
-                icon = self.bh_life_icon(side, vals)
-                n = int(max(0, v))
-                for j in range(min(n, 4)):
-                    screen.blit(icon, (int(lx + j * S(92)), y + S(26)))
-                if n > 4 or n == 0:
-                    self.text(screen, f"x{n}", lx + min(n, 4) * S(92) + S(10), y + S(32), 58, WHITE if n else RED, glow=0.3)
-            elif what == "bombs":                                      # big, and they jump when one is spent
-                k = max(0.0, 1 - (now - self.bh_bomb[side]) / 0.5)
+            label, lc = names[what], CREAM
+            if what == "lives" and last:
+                label, lc = tr("DERNIÈRE VIE", "LAST LIFE"), (RED if int(now * 4) % 2 else (255, 170, 150))
+            elif what == "bombs" and v is not None and int(v) <= 1:
+                label, lc = (tr("DERNIÈRE BOMBE", "LAST BOMB"), (255, 170, 120)) if int(v) == 1 else (tr("PLUS DE BOMBE", "NO BOMB"), RED)
+            self.text(scr, label, lx, y, 24, lc, key="xbold", glow=0)
+            if what == "lives":
+                self.bh_lives(scr, vals, side, int(max(0, v)), lx, y, now)
+            elif what == "bombs":
                 bimg = self.img(("bigbomb",) + BOMB, S(46), S(72), bomb_icon_draw(*BOMB))
-                n = int(max(0, v))
-                shown = n if n <= 7 else 1                             # too many: one bomb and the count / trop : une bombe et le nombre
-                for j in range(shown):
-                    screen.blit(bimg, (int(lx + j * S(56)), y + S(26) - int(S(10) * k)))
-                if n > 7 or n == 0:
-                    self.text(screen, f"x{n}", lx + shown * S(56) + S(10), y + S(30), 58, WHITE if n else RED, glow=0.3)
-            elif what == "power":                                      # the shot's power on big cases, MAX when full
-                try:
-                    lit, top = self.power_cases(vals, side, v)
-                except Exception:
-                    lit, top = int(v), None
-                if top and 0 < top <= 8:
-                    cw = min(S(78), int((pw_ - S(64) - S(110)) / top) - S(10))
-                    for j in range(top):
-                        pg.draw.rect(screen, (255, 206, 60) if j < lit else (52, 42, 26), (int(lx + j * (cw + S(10))), y + S(34), cw, S(44)),
-                                     border_radius=S(8))
-                    if lit >= top:
-                        self.text(screen, "MAX", lx + top * (cw + S(10)) + S(8), y + S(56), 50, GOLD, key="black", valign="middle",
-                                  scale=1 + 0.08 * math.sin(now * 10))
-                else:
-                    self.text(screen, f"Lv {int(v)}", lx, y + S(30), 58, GOLD, glow=0.3)
-            elif what in ("energy", "health"):                         # a bar, red when low
-                top = _n(self.tops.get(what + suf)) or 100
-                k = max(0.0, min(1.0, v / top)) if top else 0.0
-                bw = pw_ - S(64)
-                pg.draw.rect(screen, (40, 16, 16), (lx, y + S(34), bw, S(44)), border_radius=S(8))
-                col = (80, 220, 110) if k > 0.3 else (RED if int(now * 6) % 2 else (255, 150, 40))
-                pg.draw.rect(screen, col, (lx, y + S(34), int(bw * k), S(44)), border_radius=S(8))
-            else:                                                      # the combo, big
-                self.text(screen, f"{int(v)}", lx, y + S(28), 64, (120, 220, 255), key="black", glow=0.4)
+                self.bh_bombs(scr, bimg, side, int(max(0, v)), lx, y, now, pw_)
+            elif what == "power":
+                self.bh_power(scr, vals, side, v, lx, y, now, pw_)
+            elif what in ("energy", "health"):
+                self.bh_energy(scr, what, suf, side, v, lx, y, now, pw_)
+            else:                                                      # the combo, swelling as it climbs
+                k = max(0.0, 1 - (now - a["combo_t"]) / 0.3)
+                heat = min(1.0, v / 100.0)
+                cc = (int(120 + 135 * heat), int(220 - 120 * heat), int(255 - 215 * heat))
+                self.text(scr, f"{int(v)}", lx, y + S(28), 64, cc, key="black", glow=0.4 + 0.4 * k, scale=1 + 0.35 * k)
+        self.bh_floats(scr, side, now, pw_)
+
+    def bh_shine(self, scr, now, pw_, ph_, side):
+        """Now and then a light runs across the panel. / De temps en temps une lumière traverse le panneau."""
+        S, pg = self.S, self.pg
+        period = 6.0
+        k = ((now + (0 if side == "p1" else 3.0)) % period) / 0.9
+        if k >= 1:
+            return
+        band = self.imgs.get("bigshine")
+        if band is None:
+            bw = S(120)
+            band = self.imgs["bigshine"] = pg.Surface((bw + ph_, ph_), pg.SRCALPHA)
+            for x in range(bw):
+                v = int(38 * math.sin(math.pi * x / bw))
+                pg.draw.line(band, (v, v, v, 255), (x + ph_, 0), (x, ph_))
+        x = int(-band.get_width() + (pw_ + band.get_width()) * k)
+        scr.blit(band, (x, 0), special_flags=pg.BLEND_RGB_ADD)
+
+    def bh_score(self, scr, vals, side, suf, now, pw_):
+        """The score rolls up to its value, and jumps on a big win. / Le score roule jusqu'à sa valeur, saute sur un gros gain."""
+        S, hd = self.S, self.hd
+        v = _n(vals.get("score" + suf))
+        if v is None:
+            return
+        a = self.bh_a[side]
+        shown, last_t = a["score"] if isinstance(a["score"], tuple) else (v, now)
+        dt = max(0.0, min(0.1, now - last_t))
+        shown = v if shown > v or v - shown < 1 else shown + (v - shown) * min(1.0, dt * 9)
+        a["score"] = (shown, now)
+        k = max(0.0, 1 - (now - a["score_t"]) / 0.3)
+        big = any(f[2] and now - f[0] < 0.3 for f in a["floats"] if not isinstance(f[1], str))
+        sc = 1 + (0.22 if big else 0.08) * k
+        col = (255, 236, 160) if k > 0.6 else (255, 186, 52)
+        hd.put(scr, hd.text(str(int(round(shown))), "black", S(80), col, glow=0.3 + 0.5 * k), pw_ - S(32), S(26), "right", "top", scale=sc)
+
+    def bh_floats(self, scr, side, now, pw_):
+        """The points won rise from the score and fade. / Les points gagnés montent du score et s'effacent."""
+        S, hd = self.S, self.hd
+        for i, (t, what, big) in enumerate(self.bh_a[side]["floats"]):
+            k = now - t
+            if k > 1.0:
+                continue
+            txt = what if isinstance(what, str) else f"+{int(what)}"
+            col = (120, 255, 160) if isinstance(what, str) else (GOLD if big else WHITE)
+            sc = 1.7 - 0.7 * min(1.0, k / 0.15)                    # it lands under the score, then fades
+            hd.put(scr, hd.text(txt, "black", S(40), col, glow=0.6), pw_ - S(34), S(108) + k * S(8),
+                   "right", "top", alpha=max(0.0, min(1.0, (1.0 - k) / 0.35)), scale=sc)
+
+    def bh_burst(self, scr, x, y, k, col, r0, r1, n=10):
+        """A ring and shards flying out, k from 0 to 1. / Un anneau et des éclats qui partent."""
+        S, pg = self.S, self.pg
+        if not 0 <= k < 1:
+            return
+        r = int(r0 + (r1 - r0) * (1 - (1 - k) ** 2))
+        a = int(255 * (1 - k))
+        ring = pg.Surface((r * 2 + 8, r * 2 + 8), pg.SRCALPHA)
+        pg.draw.circle(ring, col + (a,), (r + 4, r + 4), r, max(1, int(S(6) * (1 - k))))
+        scr.blit(ring, (int(x - r - 4), int(y - r - 4)))
+        for i in range(n):
+            ang = i * math.tau / n + 0.4
+            d0, d1 = r * 0.55, r * 1.05
+            pg.draw.line(scr, col, (int(x + math.cos(ang) * d0), int(y + math.sin(ang) * d0)),
+                         (int(x + math.cos(ang) * d1), int(y + math.sin(ang) * d1)), max(1, int(S(4) * (1 - k))))
+
+    def bh_glow(self, key, w, h, col):
+        """A soft oval of light, added under an icon. / Un ovale de lumière douce, ajouté sous une icône."""
+        g = self.imgs.get(key)
+        if g is None:
+            g = self.imgs[key] = self.pg.Surface((int(w), int(h)), self.pg.SRCALPHA)
+            for i in range(8, 0, -1):
+                f = i / 8
+                c = tuple(int(v * (1 - f) ** 0.5) for v in col)
+                self.pg.draw.ellipse(g, c + (255,), (int(w * (1 - f) / 2), int(h * (1 - f) / 2), int(w * f), int(h * f)))
+        return g
+
+    def bh_lives(self, scr, vals, side, n, lx, y, now):
+        S, pg = self.S, self.pg
+        a = self.bh_a[side]
+        icon = self.bh_life_icon(side, vals)
+        iw, ih = icon.get_size()
+        lt, lslot = a["life_lost"]
+        nt, nslot = a["life_new"]
+        for j in range(min(n, 4)):
+            bob = math.sin(now * 3 + j * 0.9) * S(3)
+            ix, iy = lx + j * S(92), y + S(26) + bob
+            kn = now - nt
+            if j == nslot and kn < 0.5:                                # a new life drops in and bounces
+                d = 1 - kn / 0.5
+                iy -= S(80) * d * d * abs(math.cos(kn * 9))
+                self.bh_burst(scr, ix + iw / 2, iy + ih / 2, kn / 0.5, (120, 255, 160), S(20), S(70))
+            if n == 1:                                                 # the last plane glows red
+                g = self.bh_glow(("lastglow", iw), iw + S(30), ih + S(30), (110, 18, 12))
+                scr.blit(g, (int(ix - S(15)), int(iy - S(15))), special_flags=pg.BLEND_RGB_ADD)
+            scr.blit(icon, (int(ix), int(iy)))
+        if n > 4 or n == 0:
+            blink = n == 0 and int(now * 4) % 2
+            self.text(scr, f"x{n}", lx + min(n, 4) * S(92) + S(10), y + S(32), 58, WHITE if n else (RED if blink else (255, 150, 130)), glow=0.3)
+        k = (now - lt) / 0.7
+        if 0 <= k < 1 and lslot < 4:                                   # the lost plane blows up where it stood
+            ix, iy = lx + lslot * S(92), y + S(26)
+            big = pg.transform.rotozoom(icon, k * 40, 1 + 0.9 * k)
+            big.fill((255, 90, 60, int(255 * (1 - k))), special_flags=pg.BLEND_RGBA_MULT)
+            scr.blit(big, (int(ix + iw / 2 - big.get_width() / 2), int(iy + ih / 2 - big.get_height() / 2)))
+            self.bh_burst(scr, ix + iw / 2, iy + ih / 2, k, (255, 120, 60), S(20), S(110), 12)
+
+    def bh_bombs(self, scr, bimg, side, n, lx, y, now, pw_):
+        S, pg = self.S, self.pg
+        a = self.bh_a[side]
+        bw_, bh_ = bimg.get_size()
+        ot, oslot = a["bomb_out"]
+        nt, nslot = a["bomb_new"]
+        shown = n if n <= 7 else 1                                     # too many: one bomb and the count
+        for j in range(shown):
+            bx, by = lx + j * S(56), y + S(26) + math.sin(now * 4 + j * 0.7) * S(2)
+            kn = now - nt
+            if j == nslot and kn < 0.4:                                # a bomb won pops in
+                z = 1.5 - 0.5 * min(1.0, kn / 0.4) if kn > 0.08 else kn / 0.08 * 1.5
+                im = pg.transform.rotozoom(bimg, 0, max(0.05, z))
+                scr.blit(im, (int(bx + bw_ / 2 - im.get_width() / 2), int(by + bh_ / 2 - im.get_height() / 2)))
+                continue
+            if n == 1:
+                g = self.bh_glow(("lastbombglow", bw_), bw_ + S(24), bh_ + S(24), (120, 56, 12))
+                scr.blit(g, (int(bx - S(12)), int(by - S(12))), special_flags=pg.BLEND_RGB_ADD)
+            scr.blit(bimg, (int(bx), int(by)))
+        if n > 7 or n == 0:
+            blink = n == 0 and int(now * 4) % 2
+            self.text(scr, f"x{n}", lx + shown * S(56) + S(10), y + S(30), 58, WHITE if n else (RED if blink else (255, 150, 130)), glow=0.3)
+        k = (now - ot) / 0.65
+        if 0 <= k < 1 and oslot < 8:                                   # the spent bomb leaves for the fight, spinning
+            sx, sy = lx + min(oslot, 6) * S(56), y + S(26)
+            tx = pw_ + S(120) if side == "p1" else -S(160)
+            bx = sx + (tx - sx) * k * k
+            by = sy - S(150) * math.sin(math.pi * k) - S(40) * k
+            im = pg.transform.rotozoom(bimg, (-1 if side == "p1" else 1) * 540 * k, 1 + 0.8 * k)
+            im.fill((255, 255, 255, int(255 * (1 - k))), special_flags=pg.BLEND_RGBA_MULT)
+            scr.blit(im, (int(bx + bw_ / 2 - im.get_width() / 2), int(by + bh_ / 2 - im.get_height() / 2)))
+            self.bh_burst(scr, sx + bw_ / 2, sy + bh_ / 2, min(1.0, k * 1.6), (255, 220, 120), S(10), S(70), 8)
+
+    def bh_power(self, scr, vals, side, v, lx, y, now, pw_):
+        S, pg = self.S, self.pg
+        a = self.bh_a[side]
+        try:
+            lit, top = self.power_cases(vals, side, v)
+        except Exception:
+            lit, top = int(v), None
+        if not (top and 0 < top <= 8):
+            k = max(0.0, 1 - (now - a["power_up"][0]) / 0.35)
+            self.text(scr, f"Lv {int(v)}", lx, y + S(30), 58, GOLD, glow=0.3 + 0.5 * k, scale=1 + 0.3 * k)
+            return
+        cw = min(S(78), int((pw_ - S(64) - S(110)) / top) - S(10))
+        ut, uslot = a["power_up"]
+        dt_, dslot = a["power_down"]
+        full = lit >= top
+        for j in range(top):
+            x, yy, hh = lx + j * (cw + S(10)), y + S(34), S(44)
+            col = (255, 206, 60) if j < lit else (52, 42, 26)
+            grow = 0
+            ku = now - ut
+            if j == uslot and ku < 0.45:                               # the new case flashes white, then gold
+                f = 1 - ku / 0.45
+                col = tuple(int(c + (255 - c) * f) for c in col)
+                grow = int(S(10) * f)
+            if full:                                                   # full: a light runs along the cases
+                w = 0.5 + 0.5 * math.sin(now * 8 - j * 0.9)
+                col = (255, int(206 + 40 * w), int(60 + 150 * w))
+            kd = now - dt_
+            if dslot <= j and kd < 0.6 and j < max(dslot + 1, top):     # lost cases flash red
+                f = 1 - kd / 0.6
+                if j >= lit:
+                    col = (int(52 + 200 * f), int(42 * (1 - f)), int(26 * (1 - f)))
+            pg.draw.rect(scr, col, (int(x - grow / 2), int(yy - grow / 2), cw + grow, hh + grow), border_radius=S(8))
+        if full:
+            km = max(0.0, 1 - (now - a["max_t"]) / 0.5)
+            self.text(scr, "MAX", lx + top * (cw + S(10)) + S(8), y + S(56), 50, GOLD, key="black", valign="middle",
+                      scale=1 + 0.08 * math.sin(now * 10) + 0.9 * km, glow=0.4 + 0.6 * km)
+        ku = (now - ut) / 0.45
+        if 0 <= ku < 1 and uslot < top:
+            self.bh_burst(scr, lx + uslot * (cw + S(10)) + cw / 2, y + S(56), ku, (255, 230, 140), S(12), S(60), 8)
+
+    def bh_energy(self, scr, what, suf, side, v, lx, y, now, pw_):
+        """A bar, with the lost part falling behind it in red. / Une barre, la partie perdue qui tombe en rouge derrière."""
+        S, pg = self.S, self.pg
+        a = self.bh_a[side]
+        top = _n(self.tops.get(what + suf)) or 100
+        k = max(0.0, min(1.0, v / top)) if top else 0.0
+        trail = a["trail"] if a["trail"] is not None else k
+        if trail < k:
+            trail = k
+        elif now - a["hit"] > 0.35:
+            trail = max(k, trail - 0.9 * (1 / 30))
+        a["trail"] = trail
+        bw = pw_ - S(64)
+        hit = max(0.0, 1 - (now - a["hit"]) / 0.3)
+        dx = int(math.sin(now * 80) * S(6) * hit)
+        pg.draw.rect(scr, (40, 16, 16), (lx + dx, y + S(34), bw, S(44)), border_radius=S(8))
+        pg.draw.rect(scr, (255, 90, 70), (lx + dx, y + S(34), int(bw * trail), S(44)), border_radius=S(8))
+        col = (80, 220, 110) if k > 0.3 else (RED if int(now * 6) % 2 else (255, 150, 40))
+        if hit > 0:
+            col = tuple(int(c + (255 - c) * hit) for c in col)
+        pg.draw.rect(scr, col, (lx + dx, y + S(34), int(bw * k), S(44)), border_radius=S(8))
 
     def bh_middle(self, screen, eng, vals, logo, now):
         S, W, pg = self.S, self.W, self.pg
@@ -246,7 +529,14 @@ class BigHud:
                 self.text(screen, "BOSS", W / 2 - bw / 2, by + S(24), 40, RED, key="stencil", valign="middle", glow=0.6,
                           scale=1 + 0.05 * math.sin(now * 8))
                 bx, bl = W / 2 - bw / 2 + S(150), bw - S(150)
+                hitk = max(0.0, 1 - (now - self.bh_boss_hit) / 0.25)      # each blow shakes the bar
+                bx += math.sin(now * 90) * S(8) * hitk
+                by = by + int(math.cos(now * 70) * S(4) * hitk)
+                trail = getattr(self, "bh_boss_trail", k)              # the lost part falls behind, white then red
+                trail = k if trail < k else (trail if now - self.bh_boss_hit < 0.3 else max(k, trail - 0.02))
+                self.bh_boss_trail = trail
                 pg.draw.rect(screen, (50, 10, 10), (int(bx), by, int(bl), S(48)), border_radius=S(8))
+                pg.draw.rect(screen, (255, 236, 220), (int(bx), by, int(bl * trail), S(48)), border_radius=S(8))
                 col = (255, 160, 140) if hit > 0.5 else ((255, 60, 40) if k > 0.25 else (255, 150, 40) if int(now * 6) % 2 else (255, 60, 40))
                 pg.draw.rect(screen, col, (int(bx), by, int(bl * k), S(48)), border_radius=S(8))
                 for i in range(1, 10):                                 # notches, to read how much is left
