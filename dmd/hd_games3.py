@@ -2498,6 +2498,8 @@ class AeroFightersScene(BlazingStarScene):
         # the boss and the end of a stage in the middle. / Essai : les infos du jeu en gros, un panneau par joueur.
         self.big = os.environ.get("ARCADEDMD_SHMUP_BIG") == "1"
         self.stage_at = {}                                  # score and lives of each player as the stage started
+        self.warn_t = -99.0
+        self.boss_hit = -99.0
         self.clear_t = -99.0
         self.clear = None
         self.fx.sp.register("af_bomb", draw_img(S(44), S(22), bomb_draw))
@@ -2661,6 +2663,9 @@ class AeroFightersScene(BlazingStarScene):
         self.bombs += 1
         self.bpop[side] = now
         self.popup(tr("BOMBE !", "BOMB!"), x, max(S(176), y - S(80)), (255, 170, 80), 40)
+        if self.big:                                                   # the blasts shake the whole screen
+            fx.later(0.5, fx.shake, 20, 1.3)
+            fx.later(0.55, fx.flash, (255, 230, 180), 0.35, 0.3)
         if self.PROP:                                                  # a big bomb falls, then one huge blast
             tx = min(self.W * 0.75, x + S(420))
             fx.projectile("af_bomb", x + S(20), y, tx, y + S(10), 0.7, 0, lambda a, b: self._carpet(a, b, 1.6), spin=0.0, trail=0)
@@ -2787,10 +2792,19 @@ class AeroFightersScene(BlazingStarScene):
         ch = self.changed(vals, "boss_hp")
         if ch:
             was, hp = _n(ch[0]) or 0, _n(ch[1]) or 0
-            if was <= 0 < hp:
-                self.slam("WARNING", RED, now, 2.2, sub=tr("UN BOSS ARRIVE", "A BOSS IS COMING"))
-            elif was > 0 >= hp:
-                self.slam(tr("BOSS DÉTRUIT", "BOSS DESTROYED"), GOLD, now, 1.6)
+            if was <= 0 < hp:                                          # WARNING: the boss comes, the whole screen says it
+                self.warn_t = now
+                self.fx.shake(14, 2.6)
+                self.fx.flash((255, 40, 30), 0.55, 0.5)
+            elif was > 0 >= hp:                                        # the boss falls: a big blast, the screen shakes
+                self.slam(tr("BOSS DÉTRUIT", "BOSS DESTROYED"), GOLD, now, 2.0)
+                self.fx.shake(22, 1.4)
+                self.fx.flash((255, 240, 200), 0.8, 0.5)
+                for i in range(6):
+                    self.fx.later(0.12 * i, self.fx.explosion, self.W / 2 + self.rng.uniform(-260, 260) * self.S(1),
+                                  self.S(200) + self.rng.uniform(-80, 80) * self.S(1), 1.4, False)
+            elif hp < was:
+                self.boss_hit = now
         ch = self.changed(vals, "stage_clear")
         if ch and (_n(ch[1]) or 0) > 0:
             rows = []
@@ -2838,9 +2852,9 @@ class AeroFightersScene(BlazingStarScene):
             k = 0.65 + 0.35 * (0.5 + 0.5 * math.sin(now * 4))
             hd.put(screen, hd.text(word, "stencil", S(64), col, glow=0.6), x0 + pw_ / 2, y0 + ph_ / 2, "center", "middle", alpha=k)
             return
-        hd.put(screen, hd.text("1P" if side == "p1" else "2P", "black", S(46), acc, glow=0.4), lx, y0 + S(22), "left", "top")
+        hd.put(screen, hd.text("1P" if side == "p1" else "2P", "black", S(46), acc, glow=0.4), lx, y0 + S(34), "left", "top")
         if _n(vals.get("score" + suf)) is not None:                    # the score, as big as the panel allows
-            hd._score(screen, eng, "score" + suf, x0 + pw_ - S(32), y0 + S(14), "right", S(86))
+            hd._score(screen, eng, "score" + suf, x0 + pw_ - S(32), y0 + S(26), "right", S(80))
         rows = ((tr("VIES", "LIVES"), y0 + S(126)), (tr("BOMBES", "BOMBS"), y0 + S(232)), (tr("PUISSANCE", "POWER"), y0 + S(338)))
         for word, y in rows:
             self.text(screen, word, lx, y, 24, CREAM, key="xbold", glow=0)
@@ -2898,14 +2912,55 @@ class AeroFightersScene(BlazingStarScene):
         if stage:
             self.label(screen, f"STAGE {int(stage)}", W / 2, S(118), 40, GOLD, key="stencil", align="center", alpha=170)
         hp, top = _n(vals.get("boss_hp")), _n(vals.get("boss_max"))
-        if hp and hp > 0:                                              # the boss and its life, while it fights
-            bw, by = S(620), S(162)
+        if hp and hp > 0 and now - self.warn_t > 2.4:                  # the boss and its life, big, while it fights
+            bw, by = S(780), S(160)
             k = max(0.0, min(1.0, hp / top)) if top else 1.0
-            self.pill(screen, W / 2 - bw / 2 - S(14), by - S(10), bw + S(28), S(58), 190)
-            self.text(screen, "BOSS", W / 2 - bw / 2, by + S(18), 26, RED, key="black", valign="middle", glow=0.3)
-            bx = W / 2 - bw / 2 + S(96)
-            pg.draw.rect(screen, (60, 14, 14), (int(bx), by + S(6), int(bw - S(96)), S(26)), border_radius=S(6))
-            pg.draw.rect(screen, (240, 50, 40), (int(bx), by + S(6), int((bw - S(96)) * k), S(26)), border_radius=S(6))
+            slide = min(1.0, (now - self.warn_t - 2.4) / 0.35)
+            bw_ = bw * slide
+            self.pill(screen, W / 2 - bw_ / 2 - S(16), by - S(14), bw_ + S(32), S(76), 210)
+            if slide >= 1:
+                hit = max(0.0, 1 - (now - self.boss_hit) / 0.08)
+                self.text(screen, "BOSS", W / 2 - bw / 2, by + S(24), 40, RED, key="stencil", valign="middle", glow=0.6,
+                          scale=1 + 0.05 * math.sin(now * 8))
+                bx, bl = W / 2 - bw / 2 + S(150), bw - S(150)
+                pg.draw.rect(screen, (50, 10, 10), (int(bx), by, int(bl), S(48)), border_radius=S(8))
+                col = (255, 160, 140) if hit > 0.5 else ((255, 60, 40) if k > 0.25 else (255, 150, 40) if int(now * 6) % 2 else (255, 60, 40))
+                pg.draw.rect(screen, col, (int(bx), by, int(bl * k), S(48)), border_radius=S(8))
+                for i in range(1, 10):                                 # notches, to read how much is left
+                    pg.draw.line(screen, (20, 6, 6), (int(bx + bl * i / 10), by + S(4)), (int(bx + bl * i / 10), by + S(44)), S(2))
+                pg.draw.rect(screen, (255, 200, 190), (int(bx), by, int(bl), S(48)), width=S(3), border_radius=S(8))
+                self.text(screen, f"{int(round(k * 100))}%", bx + bl - S(12), by + S(24), 30, WHITE, key="black", align="right",
+                          valign="middle", glow=0.3)
+        if now - self.warn_t < 2.4:
+            self.big_warning(screen, now)
+
+    def big_warning(self, screen, now):
+        """WARNING over the whole screen: red pulses, hazard stripes running, the word huge and blinking.
+        / WARNING sur tout l'écran : le rouge qui bat, des bandes jaunes et noires qui défilent, le mot géant."""
+        S, W, H, pg, hd = self.S, self.W, self.H, self.pg, self.hd
+        k = now - self.warn_t
+        a = min(1.0, k / 0.12, max(0.0, (2.4 - k) / 0.3))
+        red = pg.Surface((W, H), pg.SRCALPHA)
+        red.fill((160, 0, 0, int((90 + 70 * (0.5 + 0.5 * math.sin(k * 14))) * a)))
+        screen.blit(red, (0, 0))
+        bh = S(46)
+        stripe = self.imgs.get("hazard")
+        if stripe is None:
+            stripe = self.imgs["hazard"] = pg.Surface((W + S(160), bh), pg.SRCALPHA)
+            stripe.fill((255, 200, 20, 255))
+            for i in range(-2, (W + S(160)) // S(80) + 3):
+                x = i * S(80)
+                pg.draw.polygon(stripe, (16, 12, 8, 255), [(x, 0), (x + S(40), 0), (x + S(40) - bh, bh), (x - bh, bh)])
+        off = int((k * 300) % S(80))
+        for y, d in ((S(66), -1), (H - S(66) - bh, 1)):
+            stripe.set_alpha(int(255 * a))
+            screen.blit(stripe, (d * off - S(80), y))
+        on = int(k * 7) % 2 == 0
+        sc = 1.6 - 0.6 * min(1.0, k / 0.18)
+        hd.put(screen, hd.text("WARNING", "stencil", S(190), (255, 60, 40) if on else (255, 220, 200), glow=1.0), W / 2, H / 2 - S(10),
+               "center", "middle", scale=sc, alpha=a)
+        hd.put(screen, hd.text(tr("UN BOSS ARRIVE", "A BOSS IS COMING"), "black", S(40), (255, 230, 120), glow=0.6), W / 2,
+               H - S(66) - bh - S(34), "center", "middle", alpha=a * min(1.0, max(0.0, (k - 0.3) / 0.2)))
 
     def big_clear(self, screen, now):
         """The end of a stage, its account in the middle. / La fin d'un stage, son bilan au milieu."""
