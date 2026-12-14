@@ -22,19 +22,43 @@ WARN_FOR = 2.4                              # seconds of WARNING / durée du WAR
 CLEAR_FOR = 3.4                             # seconds of the account of a stage / durée du bilan d'un stage
 
 
-def enabled():
-    return os.environ.get("ARCADEDMD_SHMUP_BIG") == "1"
+def enabled(look="panel"):
+    """ARCADEDMD_SHMUP_BIG=1 lays the trial on every shoot'em up, =0 on none; left out, only the war planes get their
+    head-up display. / =1 sur tous les shoot'em up, =0 sur aucun ; sans elle, seuls les avions de guerre ont leur viseur."""
+    v = os.environ.get("ARCADEDMD_SHMUP_BIG")
+    if v in ("0", "1"):
+        return v == "1"
+    return look == "hud"
 
 
-LOOKS = ("panel", "float", "glass", "strip", "dial", "glassdial", "hud")
+LOOKS = ("panel", "float", "glass", "strip", "dial", "glassdial", "hud", "dodonpachi")
+
+# The look of each shoot'em up, by kind (trial): the fighter's head-up display for the war planes, the round dial for
+# the space shooters, frosted glass for the fantasy and cute ones, DoDonPachi's own big panels for the Cave bullet hells.
+# A game file can name its own ("big": {"look": ...}).
+# / Le style de chaque shoot'em up, par genre : le viseur tête haute pour les avions de guerre, le cadran rond pour les
+# shoot spatiaux, le verre dépoli pour les jeux fantastiques et mignons, les grands panneaux de DoDonPachi pour les Cave.
+GAME_LOOKS = {}
+for _look, _games in (
+        ("hud", "1941 1944 19xx cawing s1945p sonicwi2 sonicwi3 unsquad varth gigawing gpilots alpham2 zedblade"),
+        ("dial", "blazstar pulstar lresort lasthope androdun viewpoin forgottn ecofghtr mmatrix progear ctomaday preisle2 ironclad"),
+        ("glass", "deathsml dsmbl guwange akatana dimahoo ibara ibarablk pinkswts mmpork mushisam futari15 futaribl matsuri15 "
+                  "mazinger hotdogst agallet"),
+        ("dodonpachi", "ddonpach donpachi ddp2 ddp3 ddpdfk dfkbl ddpsdoj espgal espgal2 esprade ket feversos")):
+    for _g in _games.split():
+        GAME_LOOKS[_g] = _look
 
 
-def look():
-    """How the information is laid (trial): framed panels, floating on the game, panels of frosted glass, a strip at
-    the foot, or a round dial per player. / Comment les infos sont posées : panneaux, à même le jeu, verre dépoli,
-    un bandeau en bas, ou un cadran rond par joueur."""
-    v = os.environ.get("ARCADEDMD_SHMUP_LOOK", "panel")
-    return v if v in LOOKS else "panel"
+def look_of(game, opts=None):
+    """How a game's information is laid (trial): ARCADEDMD_SHMUP_LOOK for all, else the game file's, else by kind.
+    / Comment les infos d'un jeu sont posées : la variable pour tous, sinon celle du fichier du jeu, sinon par genre."""
+    v = os.environ.get("ARCADEDMD_SHMUP_LOOK")
+    if v in LOOKS:
+        return v
+    big = opts.get("big") if isinstance(opts, dict) else None
+    if isinstance(big, dict) and big.get("look") in LOOKS:
+        return big["look"]
+    return GAME_LOOKS.get((game or "").lower(), "panel")
 
 
 def _n(v):
@@ -50,16 +74,13 @@ class BigHud(BigLooks):
     """Mixed into the shoot'em up scenes (BlazingStarScene). / Mêlé aux scènes de shoot'em up."""
 
     def bh_setup(self):
-        self.bh_on = enabled() and not getattr(self, "BIG_HUD", False)   # DoDonPachi has its own big panels
+        self.bh_on = False                     # set for each game by bh_configure / réglé à chaque jeu
         self.bh_stage_at = {}                  # score and lives of each player as the stage started
         self.bh_warn_t = -99.0
         self.bh_boss_hit = -99.0
         self.bh_clear_t = -99.0
         self.bh_clear_data = None
         self.bh_bomb = {"p1": -99.0, "p2": -99.0}
-        if self.bh_on:                                                 # the scene's own small information gives way: only
-            self.status = self.bh_logo_only                            # its logo stays / les petites infos de la scène
-            self.top_bar = self.bh_logo_only                           # s'effacent, seul son logo reste
         self.bh_a = {side: {"score": None, "gain_avg": 0.0, "floats": [], "shake": (-99.0, 0.0), "flash": (-99.0, WHITE),
                             "life_lost": (-99.0, 0), "life_new": (-99.0, 0), "bomb_out": (-99.0, 0), "bomb_new": (-99.0, 0),
                             "power_up": (-99.0, 0), "power_down": (-99.0, 0), "max_t": -99.0, "trail": None, "hit": -99.0,
@@ -67,6 +88,27 @@ class BigHud(BigLooks):
                      for side in ("p1", "p2")}
 
     # ------------------------------------------------------------------ what happens
+    def bh_configure(self):
+        """On a new game: its look. DoDonPachi's look turns on the Cave scenes' own big panels; the others lay the
+        trial's. The scene's own small information then gives way, only its logo stays. Switched off, nothing changes.
+        / À chaque jeu : son style. Le style DoDonPachi allume les grands panneaux propres aux scènes Cave ; les autres
+        posent ceux de l'essai, et les petites infos de la scène s'effacent, seul son logo reste."""
+        from .hd_cave import CaveShooterScene
+        for k in ("status", "top_bar", "BIG_HUD"):
+            self.__dict__.pop(k, None)
+        self.bh_on = False
+        self.bh_look_v = look_of(self.key, self.hd_opts)
+        if not enabled(self.bh_look_v) or getattr(type(self), "BIG_HUD", False):
+            return
+        if self.bh_look_v == "dodonpachi":
+            if isinstance(self, CaveShooterScene):
+                self.BIG_HUD = True
+                return
+            self.bh_look_v = "panel"
+        self.bh_on = True
+        self.status = self.bh_logo_only
+        self.top_bar = self.bh_logo_only
+
     def bh_logo_only(self, screen, eng, vals, logo, now, *rest, **kw):
         """In place of the scene's own top bar: the logo alone, in the middle. / À la place du bandeau : le logo seul."""
         self.hd.draw_logo(screen, logo, self.W / 2, self.S(8), self.S(420), self.S(86), now)
@@ -271,7 +313,7 @@ class BigHud(BigLooks):
         pane.fill((0, 0, 0, 0))
         self.bh_panel_body(pane, eng, vals, side, now, pw_, ph_)
         a = self.bh_a[side]
-        lk = look()
+        lk = self.bh_look()
         if lk == "float":                                              # the game darkened at the edge, the information on it
             self.bh_vignette(screen, side, pw_)
         elif lk == "glass":                                            # the game seen through frosted glass
@@ -308,7 +350,7 @@ class BigHud(BigLooks):
         frames = getattr(self, "bh_frames", None)
         if frames is None:
             frames = self.bh_frames = Frames(pg, S, self.imgs)
-        style = style_of(self.key, self.hd_opts) if look() == "panel" else "none"
+        style = style_of(self.key, self.hd_opts) if self.bh_look() == "panel" else "none"
         scr.blit(frames.background(style, pw_, ph_, side), (0, 0))
         lx = S(48) if style == "gothic" else S(36)
         lives = _n(vals.get("lives" + suf))
@@ -687,17 +729,17 @@ class BigHud(BigLooks):
         """A popup kept between the two big panels. / Une annonce gardée entre les deux panneaux."""
         if not getattr(self, "bh_on", False):
             return x
-        if look() == "strip":
+        if self.bh_look() == "strip":
             return min(max(x, self.S(40) + half), self.W - self.S(40) - half)
         w = getattr(self, "bh_w", None) or {"p1": 530, "p2": 530}
-        if look() in ("dial", "glassdial", "hud"):
+        if self.bh_look() in ("dial", "glassdial", "hud"):
             w = {"p1": 450, "p2": 450}
         lo, hi = self.S(w["p1"] + 30) + half, self.W - self.S(w["p2"] + 30) - half
         return min(max(x, lo), hi) if lo <= hi else self.W / 2
 
     def bh_draw(self, screen, eng, vals, logo, now):
         """Over everything the scene drew, under its banners. / Par-dessus ce que la scène a dessiné, sous ses bandeaux."""
-        lk = look()
+        lk = self.bh_look()
         for side in ("p1", "p2"):
             if lk == "strip":
                 self.bh_strip(screen, vals, side, now)

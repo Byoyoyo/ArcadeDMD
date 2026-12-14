@@ -538,6 +538,8 @@ class GameScene:
             self.key, self.prev, self.banner, self.was_idle, self.pops = key, {}, None, True, []
             self.power_pips, self.tops = [], self.value_tops(eng, key)
             self.hd_opts = self.game_hd(eng, key)
+            if hasattr(self, "bh_configure"):                          # the big panels' trial: the look of this game
+                self.bh_configure()
         self.dt = 0.0 if self.last is None else max(0.0, min(0.1, now - self.last))
         self.last = now
         self.fx.update(now)

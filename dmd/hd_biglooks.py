@@ -30,8 +30,7 @@ def _mix(a, b, k):
 class BigLooks:
 
     def bh_look(self):
-        from .hd_bighud import look
-        return look()
+        return getattr(self, "bh_look_v", "panel")
 
     # ------------------------------------------------------------------ what moves every look
     def bh_motion(self, vals, side, now, amp=18):
@@ -421,10 +420,10 @@ class BigLooks:
                 n = int(max(0, lives))
                 word(tr("AVIONS", "AIRCRAFT"), "xbold", 26, g, S(36), y)
                 for j in range(min(n, 5)):
-                    x = S(176) + j * S(62)
+                    x = S(200) + j * S(62)
                     self.bh_hud_plane(layer, x, y + S(20), g, T)
                 if n > 5 or n == 0:
-                    word(f"x{n}", "black", 46, g if n else RED, S(176) + min(n, 5) * S(62) + S(8), y + S(20), "left", "middle")
+                    word(f"x{n}", "black", 46, g if n else RED, S(200) + min(n, 5) * S(62) + S(8), y + S(20), "left", "middle")
             bo = _n(vals.get("bombs" + suf))
             if bo is not None:                                         # the bombs: missiles under the wing, and their count
                 y += S(72)
@@ -432,7 +431,7 @@ class BigLooks:
                 kb = max(0.0, 1 - (now - a["bomb_out"][0]) / 0.5)
                 word(tr("BOMBES", "BOMBS"), "xbold", 26, g, S(36), y)
                 for j in range(min(n, 6)):
-                    x = S(176) + j * S(40)
+                    x = S(200) + j * S(40)
                     yy = y - int(S(14) * kb) if j == n - 1 else y
                     pg.draw.polygon(layer, g, [(x + S(9), yy - S(4)), (x + S(18), yy + S(8)), (x + S(18), yy + S(40)),
                                                (x, yy + S(40)), (x, yy + S(8))], S(4))
@@ -448,7 +447,7 @@ class BigLooks:
                 word(tr("PUISS.", "POWER"), "xbold", 26, g, S(36), y)
                 if top and 0 < top <= 8:
                     for j in range(top):
-                        x = S(176) + j * S(46)
+                        x = S(200) + j * S(46)
                         hh = S(16) + j * S(6)
                         r = (x, y + S(46) - hh, S(34), hh)
                         if j < lit:
@@ -459,7 +458,7 @@ class BigLooks:
                         km = max(0.0, 1 - (now - a["max_t"]) / 0.5)
                         word("MAX", "black", 50, g, pw_ - S(70), y + S(24), "right", "middle", scale=1 + 0.06 * math.sin(now * 10) + 0.8 * km)
                 else:
-                    word(f"Lv {int(pw)}", "black", 50, g, S(176), y + S(4))
+                    word(f"Lv {int(pw)}", "black", 50, g, S(200), y + S(4))
             # the callouts / les annonces
             call = None
             kl = now - a["life_lost"][0]
