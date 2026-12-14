@@ -583,7 +583,8 @@ class GameScene:
             self.draw_hud(target, eng, vals, logo, now)
             self.draw_credits(target, eng, vals, now)
             for side, x in (("p1", self.W * 0.27), ("p2", self.W * 0.73)):     # continue countdown of the game
-                if vals.get(side + "_mode") == 2 and self.banner is None and self.continue_shown(side, vals, now):
+                if vals.get(side + "_mode") == 2 and self.banner is None and self.continue_shown(side, vals, now) \
+                        and not getattr(self, "bh_on", False):                # the big panels say it themselves
                     k = 0.6 + 0.4 * (0.5 + 0.5 * math.sin(now * 6))
                     self.label(target, "CONTINUE ?", x, self.S(self.CONTINUE_Y), 60, GOLD, key="stencil", align="center", alpha=190, fade=k)
         self.fx.draw(target, "front")
@@ -711,6 +712,10 @@ class BlazingStarScene(BigHud, GameScene):
 
     def pos(self, side, now):
         P, S = self.ships[side], self.S
+        if self.bh_on and self.bh_look() == "strip":                 # above the strip, the whole width / au-dessus du bandeau
+            bx = S(260) + P["x"] * S(1300)
+            by = S(110) + P["y"] * S(200)
+            return bx, by
         if self.bh_on:                                                # between the two big panels / entre les deux panneaux
             bx = S(640) + P["x"] * S(420)
             by = S(150) + P["y"] * S(190)

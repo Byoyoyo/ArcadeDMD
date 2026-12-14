@@ -26,13 +26,27 @@ def enabled():
     return os.environ.get("ARCADEDMD_SHMUP_BIG") == "1"
 
 
+LOOKS = ("panel", "float", "glass", "strip", "dial", "glassdial", "hud")
+
+
+def look():
+    """How the information is laid (trial): framed panels, floating on the game, panels of frosted glass, a strip at
+    the foot, or a round dial per player. / Comment les infos sont posées : panneaux, à même le jeu, verre dépoli,
+    un bandeau en bas, ou un cadran rond par joueur."""
+    v = os.environ.get("ARCADEDMD_SHMUP_LOOK", "panel")
+    return v if v in LOOKS else "panel"
+
+
 def _n(v):
     if isinstance(v, bool):
         return int(v)
     return v if isinstance(v, (int, float)) else None
 
 
-class BigHud:
+from .hd_biglooks import BigLooks  # noqa: E402
+
+
+class BigHud(BigLooks):
     """Mixed into the shoot'em up scenes (BlazingStarScene). / Mêlé aux scènes de shoot'em up."""
 
     def bh_setup(self):
@@ -43,6 +57,9 @@ class BigHud:
         self.bh_clear_t = -99.0
         self.bh_clear_data = None
         self.bh_bomb = {"p1": -99.0, "p2": -99.0}
+        if self.bh_on:                                                 # the scene's own small information gives way: only
+            self.status = self.bh_logo_only                            # its logo stays / les petites infos de la scène
+            self.top_bar = self.bh_logo_only                           # s'effacent, seul son logo reste
         self.bh_a = {side: {"score": None, "gain_avg": 0.0, "floats": [], "shake": (-99.0, 0.0), "flash": (-99.0, WHITE),
                             "life_lost": (-99.0, 0), "life_new": (-99.0, 0), "bomb_out": (-99.0, 0), "bomb_new": (-99.0, 0),
                             "power_up": (-99.0, 0), "power_down": (-99.0, 0), "max_t": -99.0, "trail": None, "hit": -99.0,
@@ -50,6 +67,10 @@ class BigHud:
                      for side in ("p1", "p2")}
 
     # ------------------------------------------------------------------ what happens
+    def bh_logo_only(self, screen, eng, vals, logo, now, *rest, **kw):
+        """In place of the scene's own top bar: the logo alone, in the middle. / À la place du bandeau : le logo seul."""
+        self.hd.draw_logo(screen, logo, self.W / 2, self.S(8), self.S(420), self.S(86), now)
+
     def bh_stage_key(self):
         """The value that holds the stage: "stage", or the one the game file names ("big": {"stage": ...})."""
         opt = self.hd_opts.get("big") if isinstance(getattr(self, "hd_opts", None), dict) else None
@@ -250,6 +271,11 @@ class BigHud:
         pane.fill((0, 0, 0, 0))
         self.bh_panel_body(pane, eng, vals, side, now, pw_, ph_)
         a = self.bh_a[side]
+        lk = look()
+        if lk == "float":                                              # the game darkened at the edge, the information on it
+            self.bh_vignette(screen, side, pw_)
+        elif lk == "glass":                                            # the game seen through frosted glass
+            self.bh_glass(screen, side, pw_, ph_, now)
         t0, amp = a["shake"]
         k = now - t0
         dx = dy = 0
@@ -282,7 +308,7 @@ class BigHud:
         frames = getattr(self, "bh_frames", None)
         if frames is None:
             frames = self.bh_frames = Frames(pg, S, self.imgs)
-        style = style_of(self.key, self.hd_opts)
+        style = style_of(self.key, self.hd_opts) if look() == "panel" else "none"
         scr.blit(frames.background(style, pw_, ph_, side), (0, 0))
         lx = S(48) if style == "gothic" else S(36)
         lives = _n(vals.get("lives" + suf))
@@ -293,7 +319,9 @@ class BigHud:
         if last:
             beat = 0.5 + 0.5 * math.sin(now * 7)
             col = tuple(int(c + (r - c) * beat) for c, r in zip(acc, RED))
-        if fk > 0:
+        if fk > 0 and style == "none":
+            col = tuple(int(c + (f - c) * fk) for c, f in zip(col, a["flash"][1]))
+        elif fk > 0:
             col = tuple(int(c + (f - c) * fk) for c, f in zip(col, a["flash"][1]))
             glow = pg.Surface((pw_, ph_), pg.SRCALPHA)
             glow.fill(tuple(int(c * 0.28 * fk) for c in a["flash"][1]))
@@ -364,12 +392,11 @@ class BigHud:
         x = int(-band.get_width() + (pw_ + band.get_width()) * k)
         scr.blit(band, (x, 0), special_flags=pg.BLEND_RGB_ADD)
 
-    def bh_score(self, scr, vals, side, suf, now, pw_):
-        """The score rolls up to its value, and jumps on a big win. / Le score roule jusqu'à sa valeur, saute sur un gros gain."""
-        S, hd = self.S, self.hd
+    def bh_score_now(self, vals, side, suf, now):
+        """The score shown, rolling up to its value: (shown, how fresh the last win is, big win). / Le score qui roule."""
         v = _n(vals.get("score" + suf))
         if v is None:
-            return
+            return None
         a = self.bh_a[side]
         shown, last_t = a["score"] if isinstance(a["score"], tuple) else (v, now)
         dt = max(0.0, min(0.1, now - last_t))
@@ -377,6 +404,15 @@ class BigHud:
         a["score"] = (shown, now)
         k = max(0.0, 1 - (now - a["score_t"]) / 0.3)
         big = any(f[2] and now - f[0] < 0.3 for f in a["floats"] if not isinstance(f[1], str))
+        return int(round(shown)), k, big
+
+    def bh_score(self, scr, vals, side, suf, now, pw_):
+        """The score rolls up to its value, and jumps on a big win. / Le score roule jusqu'à sa valeur, saute sur un gros gain."""
+        S, hd = self.S, self.hd
+        got = self.bh_score_now(vals, side, suf, now)
+        if got is None:
+            return
+        shown, k, big = got
         sc = 1 + (0.22 if big else 0.08) * k
         col = (255, 236, 160) if k > 0.6 else (255, 186, 52)
         size = S(104) if pw_ >= S(560) else S(96)
@@ -557,10 +593,9 @@ class BigHud:
         if self.bh_clear_data and now - self.bh_clear_t < CLEAR_FOR:
             self.bh_clear(screen, now)
             return
-        opt = self.hd_opts.get("big") if isinstance(getattr(self, "hd_opts", None), dict) else None
-        stage = _n(vals.get(self.bh_stage_key())) if isinstance(opt, dict) else None   # the scenes with a stage show it already
+        stage = _n(vals.get(self.bh_stage_key()))                      # the scene's own stage is gone with its bar
         if stage:
-            self.label(screen, f"STAGE {int(stage)}", W / 2, S(128), 40, GOLD, key="stencil", align="center", alpha=170)
+            self.label(screen, f"STAGE {int(stage)}", W / 2, S(100), 32, GOLD, key="stencil", align="center", alpha=170)
         hp, top = _n(vals.get("boss_hp")), _n(vals.get("boss_max"))
         if hp and hp > 0 and now - self.bh_warn_t > WARN_FOR:            # the boss and its life, big, while it fights
             bw, by = S(780), S(176)
@@ -652,12 +687,26 @@ class BigHud:
         """A popup kept between the two big panels. / Une annonce gardée entre les deux panneaux."""
         if not getattr(self, "bh_on", False):
             return x
+        if look() == "strip":
+            return min(max(x, self.S(40) + half), self.W - self.S(40) - half)
         w = getattr(self, "bh_w", None) or {"p1": 530, "p2": 530}
+        if look() in ("dial", "glassdial", "hud"):
+            w = {"p1": 450, "p2": 450}
         lo, hi = self.S(w["p1"] + 30) + half, self.W - self.S(w["p2"] + 30) - half
         return min(max(x, lo), hi) if lo <= hi else self.W / 2
 
     def bh_draw(self, screen, eng, vals, logo, now):
         """Over everything the scene drew, under its banners. / Par-dessus ce que la scène a dessiné, sous ses bandeaux."""
+        lk = look()
         for side in ("p1", "p2"):
-            self.bh_panel(screen, eng, vals, side, now)
+            if lk == "strip":
+                self.bh_strip(screen, vals, side, now)
+            elif lk in ("dial", "glassdial"):
+                self.bh_dial(screen, vals, side, now, glass=lk == "glassdial")
+            elif lk == "hud":
+                self.bh_hud(screen, vals, side, now)
+            else:
+                self.bh_panel(screen, eng, vals, side, now)
+        if lk == "strip":                                              # the credits over the strip, in its middle
+            self.draw_credits(screen, eng, vals, now)
         self.bh_middle(screen, eng, vals, logo, now)

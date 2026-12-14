@@ -58,6 +58,11 @@ class Frames:
 
     # ------------------------------------------------------------------ backgrounds, kept
     def background(self, style, w, h, side):
+        if style == "none":                                            # no frame: the information on the game itself
+            key = ("bigbg-none", w, h)
+            if key not in self.cache:
+                self.cache[key] = self.pg.Surface((w, h), self.pg.SRCALPHA)
+            return self.cache[key]
         key = ("bigbg", style, w, h, side)
         bg = self.cache.get(key)
         if bg is None:
@@ -126,6 +131,8 @@ class Frames:
 
     # ------------------------------------------------------------------ frames, every image
     def frame(self, scr, style, col, fk, danger, now, side):
+        if style == "none":
+            return
         getattr(self, "_fr_" + style)(scr, col, fk, danger, now, side)
 
     def _glow_line(self, scr, col, a, b, width, glow):
