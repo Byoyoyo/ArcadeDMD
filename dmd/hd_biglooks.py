@@ -349,93 +349,178 @@ class BigLooks:
         screen.blit(img, (int(cx - iw / 2) + dx, int(H / 2 - iw / 2) + dy))
 
     # ------------------------------------------------------------------ the fighter's head-up display
+    HUD_COL = {"p1": (90, 255, 140), "p2": (90, 220, 255)}
+
     def bh_hud(self, screen, vals, side, now):
-        """A fighter's head-up display: green lines of light straight on the game, no plate under them; the score in a
-        reading box, the lives as chevrons, the bombs as missiles with their count, the power as a ladder that climbs.
-        / Le viseur tête haute d'un chasseur : des traits de lumière verte à même le jeu, sans fond."""
+        """A fighter's head-up display: lines of light straight on the game, added like a projection on glass, with
+        their glow. The score in its reading box and a tape that runs with it, the lives as aircraft, the bombs as
+        missiles, the power as a ladder. What happens is called out the pilots' way: SPLASH on a big kill, FOX 2 on a
+        bomb, a red HIT that tears the picture on a life lost, PULL UP beating on the last one, +1 AIRCRAFT on a life won.
+        / Le viseur tête haute d'un chasseur : des traits de lumière ajoutés au jeu comme projetés sur une vitre, avec
+        leur halo. Ce qui arrive est annoncé à la façon des pilotes."""
         S, W, H, pg, hd = self.S, self.W, self.H, self.pg, self.hd
         right = side == "p2"
         suf = "_p2" if right else ""
         a = self.bh_a[side]
-        G = (110, 255, 150)
-        col, fk = self.bh_colour(vals, side, now)
+        base = self.HUD_COL[side]
         lives = _n(vals.get("lives" + suf))
-        danger = lives is not None and int(lives) == 1 and self.bh_here(vals, side)
-        g = _mix(G, RED, 0.5 + 0.5 * math.sin(now * 7)) if danger else (_mix(G, (255, 255, 255), fk) if fk else G)
-        flick = 0.85 + 0.15 * (0.5 + 0.5 * math.sin(now * 37)) * (0.5 + 0.5 * math.sin(now * 13))
-        pw_, ph_ = S(520), H - S(30)
-        layer = pg.Surface((pw_, ph_), pg.SRCALPHA)
+        here = self.bh_here(vals, side)
+        danger = here and lives is not None and int(lives) == 1
+        fk = max(0.0, 1 - (now - a["flash"][0]) / 0.45)
+        g = _mix(base, a["flash"][1], fk * 0.7) if fk else base
+        pw_, ph_ = S(540), H - S(24)
+        layer = self.imgs.get(("hudlayer", side))
+        if layer is None:
+            layer = self.imgs[("hudlayer", side)] = pg.Surface((pw_, ph_))
+        layer.fill((0, 0, 0))
+        T = S(5)
+
+        def word(txt, font, size, col, x, y, ax="left", ay="top", scale=1.0, alpha=1.0):
+            hd.put(layer, hd.text(txt, font, S(size), col, glow=0), x, y, ax, ay, scale=scale, alpha=alpha)
+
         for (x, y, dx, dy) in ((0, 0, 1, 1), (pw_, 0, -1, 1), (0, ph_, 1, -1), (pw_, ph_, -1, -1)):   # the brackets
             xx, yy = x - (1 if dx < 0 else 0), y - (1 if dy < 0 else 0)
-            pg.draw.line(layer, g, (xx, yy), (xx + dx * S(60), yy), S(4))
-            pg.draw.line(layer, g, (xx, yy), (xx, yy + dy * S(60)), S(4))
-        if not self.bh_here(vals, side):
-            word, _ = self.invite(vals, now)
-            for i, part in enumerate(word.split(" ", 1)):
-                hd.put(layer, hd.text(part, "stencil", S(60), G, glow=0.8), pw_ / 2, ph_ / 2 + (i - 0.5) * S(66), "center", "middle",
-                       alpha=0.6 + 0.4 * (0.5 + 0.5 * math.sin(now * 4)))
+            pg.draw.line(layer, g, (xx, yy + dy * S(2)), (xx + dx * S(70), yy + dy * S(2)), T)
+            pg.draw.line(layer, g, (xx + dx * S(2), yy), (xx + dx * S(2), yy + dy * S(70)), T)
+        if not here:
+            k = 0.55 + 0.45 * (0.5 + 0.5 * math.sin(now * 4))
+            w_, _ = self.invite(vals, now)
+            for i, part in enumerate(w_.split(" ", 1)):
+                word(part, "stencil", 66, _mix((0, 0, 0), base, k), pw_ / 2, ph_ / 2 + (i - 0.5) * S(72), "center", "middle")
+            rad = S(46)                                               # a radar waiting for a pilot / un radar qui attend
+            cx, cy = pw_ / 2, ph_ - S(70)
+            pg.draw.circle(layer, _mix((0, 0, 0), base, 0.5), (int(cx), int(cy)), rad, S(2))
+            ang = now * 2.2
+            pg.draw.line(layer, base, (cx, cy), (cx + math.cos(ang) * rad, cy + math.sin(ang) * rad), S(3))
         else:
-            hd.put(layer, hd.text(("PILOTE 1" if side == "p1" else "PILOTE 2"), "xbold", S(24), g, glow=0.6), S(30), S(22), "left", "top")
+            tape_x = pw_ - S(34) if not right else S(34)              # the tape on the side of the fight runs with the score
             got = self.bh_score_now(vals, side, suf, now)
+            shown = got[0] if got else 0
+            off = (shown * 0.02 + now * 6) % S(28)
+            for j in range(-1, int(ph_ / S(28)) + 2):
+                yy = S(60) + j * S(28) + off
+                if S(60) <= yy <= ph_ - S(60):
+                    ln = S(18) if (j % 3 == 0) else S(9)
+                    x1 = tape_x + (ln if right else -ln)
+                    pg.draw.line(layer, _mix((0, 0, 0), g, 0.7), (tape_x, yy), (x1, yy), S(3))
+            pg.draw.line(layer, _mix((0, 0, 0), g, 0.7), (tape_x, S(60)), (tape_x, ph_ - S(60)), S(2))
+            word(("PILOTE 1" if side == "p1" else "PILOTE 2"), "xbold", 26, g, S(36), S(18))
             if got is not None:                                        # the score in its reading box
                 shown, k, big = got
-                txt = hd.text(str(shown), "black", S(92), _mix(g, (255, 255, 255), 0.35 * k), glow=0.8)
+                txt = hd.text(str(shown), "black", S(100), _mix(g, (255, 255, 255), 0.5 * k), glow=0)
                 sc = 1 + (0.2 if big else 0.06) * k
-                bw = min(pw_ - S(60), int(txt["w"] * sc) + S(40))
-                pg.draw.rect(layer, g, (pw_ - S(30) - bw, S(52), bw, S(104)), S(3))
-                pg.draw.polygon(layer, g, [(pw_ - S(30) - bw - S(18), S(104)), (pw_ - S(30) - bw - S(2), S(92)), (pw_ - S(30) - bw - S(2), S(116))])
-                hd.put(layer, txt, pw_ - S(50), S(104), "right", "middle", scale=sc)
+                room = pw_ - S(150)
+                sc = min(sc, room / max(1, txt["w"]))
+                bw = int(txt["w"] * sc) + S(44)
+                bx = S(80) if not right else S(80)
+                pg.draw.rect(layer, g, (bx, S(52), bw, S(108)), T)
+                pg.draw.polygon(layer, g, [(bx - S(22), S(106)), (bx - S(4), S(92)), (bx - S(4), S(120))])
+                hd.put(layer, txt, bx + S(22), S(106), "left", "middle", scale=sc)
             y = S(186)
-            if lives is not None:                                      # the lives, chevrons
+            if lives is not None:                                      # the lives: aircraft seen from above, in lines
                 n = int(max(0, lives))
-                kl = now - a["life_lost"][0]
-                hd.put(layer, hd.text(tr("VIES", "LIVES"), "xbold", S(22), g, glow=0.6), S(30), y, "left", "top")
-                for j in range(min(n, 6)):
-                    x = S(130) + j * S(46)
-                    pg.draw.lines(layer, g, False, [(x, y + S(34)), (x + S(18), y + S(6)), (x + S(36), y + S(34))], S(5))
-                if n > 6 or n == 0:
-                    hd.put(layer, hd.text(f"x{n}", "black", S(40), g if n else RED, glow=0.6), S(130) + min(n, 6) * S(46) + S(6), y + S(20),
-                           "left", "middle")
-                if kl < 0.7:
-                    self.bh_burst(layer, S(130) + min(n, 5) * S(46) + S(18), y + S(20), kl / 0.7, (255, 120, 60), S(10), S(70), 10)
+                word(tr("AVIONS", "AIRCRAFT"), "xbold", 26, g, S(36), y)
+                for j in range(min(n, 5)):
+                    x = S(176) + j * S(62)
+                    self.bh_hud_plane(layer, x, y + S(20), g, T)
+                if n > 5 or n == 0:
+                    word(f"x{n}", "black", 46, g if n else RED, S(176) + min(n, 5) * S(62) + S(8), y + S(20), "left", "middle")
             bo = _n(vals.get("bombs" + suf))
-            if bo is not None:                                         # the bombs, missiles under the wing
-                y += S(76)
+            if bo is not None:                                         # the bombs: missiles under the wing, and their count
+                y += S(72)
                 n = int(max(0, bo))
                 kb = max(0.0, 1 - (now - a["bomb_out"][0]) / 0.5)
-                hd.put(layer, hd.text("BOMB", "xbold", S(22), g, glow=0.6), S(30), y, "left", "top")
-                for j in range(min(n, 7)):
-                    x = S(130) + j * S(40)
-                    yy = y - int(S(10) * kb) if j == n - 1 else y
-                    pg.draw.rect(layer, g, (x, yy + S(4), S(14), S(36)), S(3), border_radius=S(6))
-                    pg.draw.line(layer, g, (x - S(4), yy + S(40)), (x + S(18), yy + S(40)), S(3))
-                hd.put(layer, hd.text(f"{n:02d}", "black", S(40), g if n else RED, glow=0.6), pw_ - S(40), y + S(22), "right", "middle")
+                word(tr("BOMBES", "BOMBS"), "xbold", 26, g, S(36), y)
+                for j in range(min(n, 6)):
+                    x = S(176) + j * S(40)
+                    yy = y - int(S(14) * kb) if j == n - 1 else y
+                    pg.draw.polygon(layer, g, [(x + S(9), yy - S(4)), (x + S(18), yy + S(8)), (x + S(18), yy + S(40)),
+                                               (x, yy + S(40)), (x, yy + S(8))], S(4))
+                    pg.draw.line(layer, g, (x - S(6), yy + S(44)), (x + S(24), yy + S(44)), S(4))
+                word(f"{n:02d}", "black", 50, g if n else (RED if int(now * 4) % 2 else (90, 20, 20)), pw_ - S(70), y + S(22), "right", "middle")
             pw = _n(vals.get("power" + suf))
-            if pw is not None:                                         # the power, a ladder that climbs
-                y += S(76)
+            if pw is not None:                                         # the power: a ladder that climbs to MAX
+                y += S(72)
                 try:
                     lit, top = self.power_cases(vals, side, pw)
                 except Exception:
                     lit, top = int(pw), None
-                hd.put(layer, hd.text("PWR", "xbold", S(22), g, glow=0.6), S(30), y, "left", "top")
+                word(tr("PUISS.", "POWER"), "xbold", 26, g, S(36), y)
                 if top and 0 < top <= 8:
                     for j in range(top):
-                        x = S(130) + j * S(46)
-                        hh = S(14) + j * S(5)
+                        x = S(176) + j * S(46)
+                        hh = S(16) + j * S(6)
+                        r = (x, y + S(46) - hh, S(34), hh)
                         if j < lit:
-                            pg.draw.rect(layer, g, (x, y + S(42) - hh, S(34), hh))
+                            pg.draw.rect(layer, g, r)
                         else:
-                            pg.draw.rect(layer, g, (x, y + S(42) - hh, S(34), hh), S(2))
+                            pg.draw.rect(layer, _mix((0, 0, 0), g, 0.6), r, S(3))
                     if lit >= top:
                         km = max(0.0, 1 - (now - a["max_t"]) / 0.5)
-                        hd.put(layer, hd.text("MAX", "black", S(40), g, glow=0.9), pw_ - S(40), y + S(22), "right", "middle",
-                               scale=1 + 0.06 * math.sin(now * 10) + 0.8 * km)
-        for yy in range(0, ph_, S(4)):                                 # the lines of the projection / les lignes de projection
-            pg.draw.line(layer, (0, 0, 0, 0), (0, yy), (pw_, yy))
-        layer.set_alpha(int(255 * flick))
+                        word("MAX", "black", 50, g, pw_ - S(70), y + S(24), "right", "middle", scale=1 + 0.06 * math.sin(now * 10) + 0.8 * km)
+                else:
+                    word(f"Lv {int(pw)}", "black", 50, g, S(176), y + S(4))
+            # the callouts / les annonces
+            call = None
+            kl = now - a["life_lost"][0]
+            if kl < 1.2:
+                call = ("HIT", RED, kl / 1.2)
+            elif now - a["life_new"][0] < 1.4:
+                call = ("+1 AIRCRAFT", (140, 255, 170), (now - a["life_new"][0]) / 1.4)
+            elif now - a["bomb_out"][0] < 1.0:
+                call = ("FOX 2 !", g, (now - a["bomb_out"][0]) / 1.0)
+            else:
+                bigs = [f for f in a["floats"] if f[2] and not isinstance(f[1], str) and now - f[0] < 1.2]
+                if bigs:
+                    call = ("SPLASH !", (255, 230, 120), (now - bigs[-1][0]) / 1.2)
+            if call:
+                txt, cc, k = call
+                if int(k * 10) % 2 == 0 or k < 0.3:                     # in the foot band, under the rows: nothing hidden
+                    zoom = 1.4 - 0.4 * min(1.0, k / 0.12)
+                    self.bh_hud_call(layer, txt, cc, pw_, ph_, zoom)
+            elif danger and int(now * 3) % 2 == 0:                     # the last life: PULL UP beating
+                self.bh_hud_call(layer, "PULL UP", RED, pw_, ph_, 1.0)
+            if kl < 0.5:                                               # the blow tears the picture / le coup déchire l'image
+                torn = layer.copy()
+                layer.fill((0, 0, 0))
+                band = S(14)
+                for yy in range(0, ph_, band):
+                    shift = int(math.sin(yy * 0.37 + now * 90) * S(40) * (1 - kl / 0.5))
+                    layer.blit(torn, (shift, yy), (0, yy, pw_, band))
+                layer.fill((255, 120, 110), special_flags=pg.BLEND_RGB_MULT)
+        for yy in range(0, ph_, S(3)):                                 # the lines of the projection
+            pg.draw.line(layer, (0, 0, 0), (0, yy), (pw_, yy))
+        flick = 0.88 + 0.12 * (0.5 + 0.5 * math.sin(now * 37)) * (0.5 + 0.5 * math.sin(now * 11))
+        if danger:
+            flick *= 0.85 + 0.15 * math.sin(now * 20)
+        f = int(255 * flick)
+        layer.fill((f, f, f), special_flags=pg.BLEND_RGB_MULT)
         dx, dy, z = self.bh_motion(vals, side, now)
         img = pg.transform.smoothscale(layer, (int(pw_ * z), int(ph_ * z))) if abs(z - 1) > 0.004 else layer
         iw, ih = img.get_size()
-        self.bh_vignette(screen, side, S(470))
-        x0 = W - S(16) - iw if right else S(16)
-        screen.blit(img, (x0 + dx, S(15) + (ph_ - ih) // 2 + dy))
+        self.bh_vignette(screen, side, S(500))
+        x0 = W - S(14) - iw if right else S(14)
+        y0 = S(12) + (ph_ - ih) // 2
+        glow = pg.transform.smoothscale(pg.transform.smoothscale(img, (max(1, iw // 8), max(1, ih // 8))), (iw, ih))
+        screen.blit(glow, (x0 + dx, y0 + dy), special_flags=pg.BLEND_RGB_ADD)   # the glow of the light / le halo
+        screen.blit(glow, (x0 + dx, y0 + dy), special_flags=pg.BLEND_RGB_ADD)
+        screen.blit(img, (x0 + dx, y0 + dy), special_flags=pg.BLEND_RGB_ADD)
+
+    def bh_hud_call(self, layer, txt, cc, pw_, ph_, zoom):
+        """A callout in its box, at the foot of the display. / Une annonce dans sa case, au pied du viseur."""
+        S, pg, hd = self.S, self.pg, self.hd
+        cy = ph_ - S(34)
+        tw = hd.text(txt, "stencil", S(46), cc, glow=0)
+        bw, bh = int(tw["w"] * zoom) + S(36), int(S(56) * zoom)
+        r = pg.Rect(int(pw_ / 2 - bw / 2), int(cy - bh / 2), bw, bh)
+        pg.draw.rect(layer, (0, 0, 0), r)
+        pg.draw.rect(layer, cc, r, S(4))
+        hd.put(layer, tw, pw_ / 2, cy, "center", "middle", scale=zoom)
+
+    def bh_hud_plane(self, layer, x, y, col, t):
+        """An aircraft seen from above, in lines of light. / Un avion vu de dessus, en traits de lumière."""
+        S, pg = self.S, self.pg
+        pts = [(x, y - S(20)), (x + S(5), y - S(6)), (x + S(24), y + S(6)), (x + S(5), y + S(6)), (x + S(4), y + S(16)),
+               (x + S(11), y + S(22)), (x - S(11), y + S(22)), (x - S(4), y + S(16)), (x - S(5), y + S(6)), (x - S(24), y + S(6)),
+               (x - S(5), y - S(6))]
+        pg.draw.polygon(layer, col, pts, max(2, t - S(1)))
