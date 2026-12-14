@@ -36,7 +36,7 @@ class BigHud:
     """Mixed into the shoot'em up scenes (BlazingStarScene). / Mêlé aux scènes de shoot'em up."""
 
     def bh_setup(self):
-        self.bh_on = enabled()
+        self.bh_on = enabled() and not getattr(self, "BIG_HUD", False)   # DoDonPachi has its own big panels
         self.bh_stage_at = {}                  # score and lives of each player as the stage started
         self.bh_warn_t = -99.0
         self.bh_boss_hit = -99.0
@@ -230,7 +230,8 @@ class BigHud:
         if self.bh_clear_data and now - self.bh_clear_t < CLEAR_FOR:
             self.bh_clear(screen, now)
             return
-        stage = _n(vals.get(self.bh_stage_key()))
+        opt = self.hd_opts.get("big") if isinstance(getattr(self, "hd_opts", None), dict) else None
+        stage = _n(vals.get(self.bh_stage_key())) if isinstance(opt, dict) else None   # the scenes with a stage show it already
         if stage:
             self.label(screen, f"STAGE {int(stage)}", W / 2, S(128), 40, GOLD, key="stencil", align="center", alpha=170)
         hp, top = _n(vals.get("boss_hp")), _n(vals.get("boss_max"))
