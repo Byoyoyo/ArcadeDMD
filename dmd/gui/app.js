@@ -166,8 +166,8 @@ TABS.push({
           h("button", { class: "btn", type: "button", onclick: () => doAction("restart") }, t("Relancer", "Restart")),
           h("button", { class: "btn", type: "button", onclick: () => api("/api/action", { do: "open_folder" }) },
             t("Ouvrir le dossier", "Open the folder")),
-          sureButton(t("Quitter ArcadeDMD", "Quit ArcadeDMD"), t("Sûr ? Le marquee s'arrête", "Sure? The marquee stops"),
-            "danger", () => doAction("quit")))));
+          h("button", { class: "btn danger", type: "button", onclick: () => doAction("quit") },
+            t("Quitter ArcadeDMD", "Quit ArcadeDMD")))));
   },
   update(s) {
     const g = s.game;
@@ -266,7 +266,11 @@ async function doAction(what) {
   try {
     await api("/api/action", { do: what });
   } catch (e) { toast(t("ArcadeDMD n'a pas répondu.", "ArcadeDMD did not answer.")); return; }
-  if (what === "quit") { APP.stopped = true; showStopped(); }
+  if (what === "quit") {                // one click: the marquee stops and the window closes / un clic : tout se ferme
+    APP.stopped = true;
+    showStopped();
+    try { window.close(); } catch (e) { /* ArcadeDMD closes it too / ArcadeDMD la ferme aussi */ }
+  }
   else toast(t("ArcadeDMD redémarre, le marquee revient dans un instant.", "ArcadeDMD restarts, the marquee is back in a moment."));
 }
 function showStopped() {
