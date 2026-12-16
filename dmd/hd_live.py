@@ -728,7 +728,8 @@ class Live:
         wt = now - P.weapon_t
         if wt < 0:                                                 # the crate is on its way / la caisse arrive
             return
-        img = self.small_pic(("weapon", kind, side), lambda: sc.weapon_surf(kind, side))
+        own = sc.weapon_name(code)
+        img = self.small_pic(("weapon", kind, side, own), lambda: sc.weapon_surf(kind, side, own))
         kick = max(0.0, 1 - (now - P.recoil_t) / 0.08) * S(3) * (-1 if side == "p1" else 1)
         self._flip(screen, img, cx + kick, cy, wt)
         col = (255, 226, 170) if kind != "pistol" else M.CREAM

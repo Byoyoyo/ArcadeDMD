@@ -863,6 +863,19 @@ class MetalSlugScene:
         m = WEAPON_MAPS.get(family(self.key), MS1)
         if code is None:
             return None, None
+        kind = self.weapon_name(code)
+        name = tr(*NAMES[kind])
+        if m is MS3 and int(code) in SUPER_CODES and family(self.key) != "mslugx":
+            name = "SUPER " + name                   # Metal Slug X keeps 8 and 10 for the R and the H fired from the tank, and
+                                                     # on foot after it (a game of 8 November, test 44): its screen says
+                                                     # ARMS and nothing more / Metal Slug X : rien de plus sur son écran
+        return name, LOOK.get(kind, kind)
+
+    def weapon_name(self, code):
+        """The weapon a code is, before it is drawn like another (chaser, lizard, drop and sgrenade are fired like the
+        rocket): the name of the owner's own picture of it (sprites/mslug/chaser.png). / L'arme d'un code, avant d'être
+        dessinée comme une autre : le nom de sa propre image."""
+        m = WEAPON_MAPS.get(family(self.key), MS1)
         kind = m.get(int(code))
         if kind is None and str(int(code)) in self.weapon_codes:
             kind = self.weapon_codes[str(int(code))]  # the game file's own codes ("weapon_codes": {"17": "pistol"}, the Metal
@@ -871,12 +884,7 @@ class MetalSlugScene:
             # 255: the soldier's block wiped (dead, between two lives), the handgun as in 1.31 (test 29, the capture of
             # the first Metal Slug: ARME SPÉCIALE flashed at each death) / 255 : le bloc du soldat effacé, le pistolet
             kind = "pistol" if int(code) in (0, 255) else "gun"
-        name = tr(*NAMES[kind])
-        if m is MS3 and int(code) in SUPER_CODES and family(self.key) != "mslugx":
-            name = "SUPER " + name                   # Metal Slug X keeps 8 and 10 for the R and the H fired from the tank, and
-                                                     # on foot after it (a game of 8 November, test 44): its screen says
-                                                     # ARMS and nothing more / Metal Slug X : rien de plus sur son écran
-        return name, LOOK.get(kind, kind)
+        return kind
 
     def soldier(self, side, vals):
         """The soldier's name beside J1 / J2: the one the game says (p1_name, from the soldier chosen), or the first
@@ -895,13 +903,27 @@ class MetalSlugScene:
             return "tank" if list(table.values()) == ["tank"] else "vehicle"
         return table.get(int(code), "vehicle")
 
-    def weapon_surf(self, kind, side):
-        key = (kind, side)
+    def weapon_surf(self, kind, side, own=None):
+        """A weapon's picture: the owner's own (sprites/<game>/<own>.png, sprites/mslug/flame.png..., by the weapon's name,
+        own, or the kind it is drawn as), as it is, never turned over for J2 (it may carry the game's letter), or the
+        program's drawing, turned toward the middle. / L'image d'une arme : la sienne telle quelle, jamais retournée pour
+        J2 (elle peut porter une lettre), ou le dessin du programme tourné vers le milieu."""
+        key = (kind, side, own)
         s = self.weapons.get(key)
         if s is None:
-            img = weapon_img(kind, self.S(190), self.S(108))
-            if side == "p2":
-                img = ImageOps.mirror(img)
+            img = None
+            for name in dict.fromkeys(n for n in (own, kind) if n):
+                if ("weapon", name) not in self.weapons:
+                    pic = self._own_picture(name, self.S(190), self.S(108), OWN_BOX)
+                    self.weapons[("weapon", name)] = pic
+                    self._say_picture(name, pic is not None)
+                img = self.weapons[("weapon", name)]
+                if img is not None:
+                    break
+            if img is None:
+                img = weapon_img(kind, self.S(190), self.S(108))
+                if side == "p2":
+                    img = ImageOps.mirror(img)
             s = self.weapons[key] = self.hd._surf(img)
         return s
 
@@ -2490,7 +2512,7 @@ class MetalSlugScene:
         # icône de l'arme, côté intérieur, tournée vers le centre
         sx, sy = self._slot_xy(side)
         sx += x0 - self.x0(side, P)
-        img = self.weapon_surf(kind, side)
+        img = self.weapon_surf(kind, side, self.weapon_name(code))
         kick = max(0.0, 1 - (now - P.recoil_t) / 0.08) * S(6) * (-1 if side == "p1" else 1)
         pop = max(0.0, 1 - wt / 0.35)
         if pop and self.dyn:                                           # it turns over into place / elle se retourne
