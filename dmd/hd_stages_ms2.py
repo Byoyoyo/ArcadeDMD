@@ -460,9 +460,10 @@ def cabinet(sh, x, base, s, rng):
     return w, blinks
 
 
-def tunnels(W, H, s, seed=135):
-    """Mission 5. Under the ground: concrete, steel, pipes, the lamps of the works. / Sous terre."""
-    mood = MOODS["tunnel"]
+def tunnels(W, H, s, seed=135, mood=None):
+    """Mission 5. Under the ground: concrete, steel, pipes, the lamps of the works; in another light for Metal Slug X
+    (mood). / Sous terre, dans une autre lumière pour Metal Slug X."""
+    mood = mood or MOODS["tunnel"]
     rng = random.Random(seed)
     tw = int(W + 600 * s)
     sky = vgrad(W, H, mood["sky"])
