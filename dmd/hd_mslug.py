@@ -132,6 +132,15 @@ def family(key):
     return "mslug" if k[:2] == "ms" and k[2:3].isdigit() else ""        # ms4plus, ms5plus... but not msword or msh (Capcom)
 
 
+def mission_stage(stages, m):
+    """The backdrop of mission m: one per mission, round again past the last; the first for no mission or a number no
+    game has (Metal Slug X reads 86 then 245 in its first second, a game of 8 November: two places flashed before the
+    first mission). / Le décor de la mission m ; le premier sans mission ou pour un numéro qu'aucun jeu n'a."""
+    if m is None or not 1 <= int(m) <= 20:
+        return stages[0]
+    return stages[(int(m) - 1) % len(stages)]
+
+
 def _n(v):
     return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
@@ -1086,6 +1095,8 @@ class MetalSlugScene:
         if attract:
             self.mission_n = 0                                         # the next game counts from 1 / la prochaine partie
         m = _n(vals.get("mission"))
+        if m is not None and not 1 <= m <= 20:                         # a number no game has: Metal Slug X reads 86 then
+            m = None                                                   # 245 before its first mission (MISSION 245 shown)
         # the game that says when its mission is complete (the first Metal Slug: its end-of-mission word once the boss is
         # down, the memory snapshots of 19:15, 1.33 test 33; Metal Slug 4: its stage state): MISSION COMPLETE at that
         # moment, as on its screen, not when the next mission begins / le jeu qui dit quand sa mission est finie : le
@@ -1099,7 +1110,7 @@ class MetalSlugScene:
                 self.fx.later(0.15 + i * 0.25, self._firework)
         self.done_prev = done
         if m is not None and m != self.mission:
-            theme = stages[(max(1, int(m)) - 1) % len(stages)]
+            theme = mission_stage(stages, m)
             if anyone and not attract:
                 self.mission_n += 1
             shown = max(1, self.mission_n) if self.mission_count else m   # the hack's own count / le compte du hack
@@ -1131,7 +1142,7 @@ class MetalSlugScene:
             # / la partie commence : le décor de sa mission, le premier si le jeu ne l'a pas dite. Le diaporama de
             # l'écran d'attente laissait le sien
             self.slide_i = 0
-            self.bd.set_theme(stages[(max(1, int(self.mission)) - 1) % len(stages)] if self.mission is not None else stages[0], now)
+            self.bd.set_theme(mission_stage(stages, self.mission), now)
         self.was_attract = attract
         self.time_v = _n(vals.get("time"))
         self._boss(vals, now, anyone and not attract, self.boss_slots(eng))
@@ -1449,15 +1460,19 @@ class MetalSlugScene:
         self.boss_prev = cur
 
     def stages(self, eng):
-        key = self.key
+        """The backdrop of each mission ("stages" in the game's "hd" block, or in its "per_game" for the romset running:
+        the Metal Slug 6 hack keeps those of the whole series with "stages": []). / Le décor de chaque mission, ceux de
+        toute la série sans liste."""
+        key = (self.key, (eng.state.meta or {}).get("system") or "")
         if self._stages_key != key:
-            g = eng.library.get(key) or {}
-            lst = (g.get("hd") or {}).get("stages")
-            self._stages = [s for s in lst if s in hd_stages.hd_bg.BUILDERS] if lst else list(hd_stages.MISSION_STAGES)
+            hd = self.hd_options(eng)
+            lst = hd.get("stages")
+            lst = [s for s in lst if s in hd_stages.hd_bg.BUILDERS] if isinstance(lst, list) else []
+            self._stages = lst or list(hd_stages.MISSION_STAGES)
             self._stages_key = key
             # the backdrop a mission's boss brings with it ("boss_stages": {"6": "ms_storm"}): the sky changes when the
             # boss of that mission comes, not before / le décor qu'amène le boss d'une mission : le ciel change à son arrivée
-            bs = (g.get("hd") or {}).get("boss_stages")
+            bs = hd.get("boss_stages")
             self._boss_stages = {}
             for k, v in (bs.items() if isinstance(bs, dict) else ()):
                 if str(k).isdigit() and v in hd_stages.hd_bg.BUILDERS:
@@ -1479,7 +1494,7 @@ class MetalSlugScene:
             self.bd.set_theme(want, now)
             self.fx.flash((200, 220, 255), 0.3, 0.5)
         elif m is not None and self._boss_theme is not None:
-            self.bd.set_theme(stages[(max(1, int(m)) - 1) % len(stages)], now)
+            self.bd.set_theme(mission_stage(stages, m), now)
         self._boss_theme = want
 
     def _show_mission(self, theme, m):
@@ -2315,12 +2330,90 @@ class MetalSlugScene:
         if credits is not None:                                   # bottom edge with the panels' / en bas, comme les panneaux
             self._draw_credits(screen, credits, cx, S(14 + 418 - 34), now)
 
+    MINOR_BARS = 3                               # big enemies shown at once / gros ennemis montrés à la fois
+
+    def minor_bars(self, B, now):
+        """The big enemies on the screen with a bar each, in the order of their entries so that a bar keeps its place:
+        the one that has the bar (B), and any other big life filled or hit within minor_idle (the two crabs of Metal
+        Slug 3's mission 1, 650 and 800, side by side in a game of 7 November, 110 s). [(hp, top, hit_t)], empty when the
+        one that has the bar is down and no other is left. / Les gros ennemis à l'écran, une barre chacun."""
+        cur = self.boss_prev
+        out = []
+        order = lambda slot: (str(slot[0]), slot[1]) if isinstance(slot, tuple) else (str(slot), 0)
+        if B["down"] is None and B.get("slot") is not None:          # its own, down to its last point / la sienne
+            out.append((order(B["slot"]), B["hp"], B["top"], B["hit_t"]))
+        for slot, hp in cur.items():
+            if slot == B.get("slot") or slot in self.boss_parts or hp is None or not BOSS_MIN <= hp <= BOSS_MAX:
+                continue
+            seen = max(self.boss_rise.get(slot, -99.0), self.boss_hit.get(slot, -99.0))
+            if now - seen <= self._minor_idle:
+                out.append((order(slot), hp, max(self.boss_top.get(slot, 0), hp), self.boss_hit.get(slot, -99.0)))
+        if len(out) > self.MINOR_BARS:                                 # the latest hit / les dernières touchées
+            keep = sorted(out, key=lambda b: b[3], reverse=True)[:self.MINOR_BARS]
+            out = [b for b in out if b in keep]
+        return [b[1:] for b in sorted(out)]
+
+    def _draw_minors(self, screen, bars, cx, y, now):
+        """MINI-BOSS between two runs of chevrons, and under it one bar of segments for each big enemy, side by side.
+        / MINI-BOSS entre deux chevrons, et dessous une barre à segments par gros ennemi, côte à côte."""
+        hd, S, pg = self.hd, self.S, self.pg
+        t = hd.text("MINI-BOSS", "stencil", S(24), (236, 228, 206), glow=0.25)
+        hd.put(screen, t, cx, y + S(4), "center")
+        half = t["w"] / 2 + S(16)
+        for d in (-1, 1):                                              # chevrons at the outer end, then a line
+            col = ACCENT["p1" if d < 0 else "p2"]
+            x0, x1 = cx + d * half, cx + d * S(230)
+            pg.draw.line(screen, col, (x0, y + S(18)), (x1, y + S(18)), max(1, S(2)))
+            for j in range(2):
+                xx = x1 + d * j * S(9)
+                pg.draw.lines(screen, col, False, [(xx + d * S(5), y + S(12)), (xx - d * S(1), y + S(18)), (xx + d * S(5), y + S(24))],
+                              max(2, S(3)))                            # pointing in / vers le milieu
+        n = len(bars)
+        gap = S(14)
+        total = S(470) if n > 1 else S(380)
+        bw = int((total - gap * (n - 1)) / n)
+        x = cx - total / 2
+        for hp, top, hit_t in bars:
+            self._seg_bar(screen, pg.Rect(int(x), int(y + S(34)), bw, S(26)), hp / max(1, top), max(0.0, 1 - (now - hit_t) / 0.25))
+            x += bw + gap
+
+    def _seg_bar(self, screen, r, frac, hit):
+        """A life bar of segments in a thick frame: amber, red under a third, white for a moment on a hit.
+        / Une barre de vie à segments dans un cadre épais : ambre, rouge sous un tiers, blanche un instant sur un coup."""
+        S, pg = self.S, self.pg
+        frac = max(0.0, min(1.0, frac))
+        pg.draw.rect(screen, (20, 12, 10), r, border_radius=S(6))
+        pg.draw.rect(screen, (168, 96, 44), r, max(2, S(3)), border_radius=S(6))          # the frame / le cadre
+        pg.draw.rect(screen, (60, 32, 20), r.inflate(-S(6), -S(6)), max(1, S(1)), border_radius=S(4))
+        inner = r.inflate(-S(12), -S(12))
+        n = 10
+        sg = S(3)
+        sw = (inner.width - sg * (n - 1)) / n
+        low = frac <= 0.34
+        body, top = ((226, 58, 36), (255, 128, 96)) if low else ((246, 146, 36), (255, 204, 110))
+        if hit > 0.5:
+            body = top = (255, 250, 232)
+        for i in range(n):
+            x0 = inner.x + i * (sw + sg)
+            seg = pg.Rect(int(x0), inner.y, max(1, int(round(x0 + sw)) - int(x0)), inner.height)
+            pg.draw.rect(screen, (58, 30, 22), seg)                    # empty / vide
+            part = max(0.0, min(1.0, frac * n - i))
+            if part > 0:
+                f = pg.Rect(seg.x, seg.y, max(1, int(seg.width * part)), seg.height)
+                pg.draw.rect(screen, body, f)
+                pg.draw.rect(screen, top, (f.x, f.y, f.width, max(1, seg.height // 3)))   # the light on top / le reflet
+
     def _draw_boss(self, screen, B, cx, y, now):
         """The boss's name and its life bar in the middle, under the logo: red, it empties as the boss takes hits, flashes
         white on a hit, and BOSS DESTROYED takes its place when it runs out. / Le nom du boss et sa barre de vie."""
         hd, S, pg = self.hd, self.S, self.pg
         k = now - B["t0"]
         minor = bool(B.get("minor"))
+        if minor:
+            bars = self.minor_bars(B, now)
+            if bars:                                                   # one bar for each big enemy (1.42) / une par ennemi
+                self._draw_minors(screen, bars, cx, y, now)
+                return
         if B["down"] is not None:
             if minor:                                                  # a machine down: its bar fades / sa barre s'efface
                 a = max(0.0, 1 - (now - B["down"]) / 0.8)

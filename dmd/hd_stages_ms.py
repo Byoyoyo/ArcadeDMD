@@ -1003,3 +1003,10 @@ PLACES = {"ms_town": town, "ms_ruins": tomb, "ms_rail": rail, "ms_port": hd_stag
 BOSS_PLACES = {"ms_storm": hd_stages_ms2.storm_base}     # not a mission: the sky of a boss / pas une mission : le ciel d'un boss
 hd_bg.BUILDERS.update(PLACES)
 hd_bg.BUILDERS.update(BOSS_PLACES)
+
+# the places of the other Metal Slug games, one per mission (1.42), add themselves the same way
+# / les lieux des autres Metal Slug, un par mission, s'ajoutent de même
+from . import hd_stages_ms1, hd_stages_ms3, hd_stages_ms4, hd_stages_ms5, hd_stages_msx  # noqa: E402
+
+for _game in (hd_stages_ms1, hd_stages_ms3, hd_stages_ms4, hd_stages_ms5, hd_stages_msx):
+    hd_bg.BUILDERS.update(_game.PLACES)
