@@ -840,6 +840,9 @@ class Live:
             if B is not None and not self.real and (B.get("minor") or B["down"] is not None or now - B["t0"] >= 2.4):
                 sc._draw_boss(screen, B, cx, y + dy, now)
                 y += S(70)
+            elif B is None and sc.minor_bars(None, now):            # big enemies, none being shot (1.42) / gros ennemis
+                sc._draw_boss(screen, None, cx, y + dy, now)
+                y += S(70)
             elif B is not None:
                 y += S(52)
             elif sc.mission_shown is not None:
