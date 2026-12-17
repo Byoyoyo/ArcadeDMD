@@ -1,9 +1,11 @@
 """The places of Metal Slug 3, one per mission, in the real look of dmd/hd_real.py and the light of the
 cinema. Our own drawings, nothing comes from a game."""
+import math
+
 from . import hd_bg
 from .hd_real import (cloud_layer, crate, drum, FIRES, lantern, LIGHTS, MOODS, mountains, opening, shade, Sheet, some,
                       WOOD)
-from .hd_places import (begin, cliff, close, crest, DRY, dune_line, front, grading, haze_band, heaven, LEAF, leaves,
+from .hd_places import (beams, begin, cliff, close, crest, DRY, dune_line, front, grading, haze_band, heaven, LEAF, leaves,
                         light, pine, pines, puff, rock, sea, smoke, SNOW, snowcap, t_bags, t_bush, t_crates, t_drums,
                         t_logs, t_rocks, water)
 from .hd_places_b import lamp_post, WARM
@@ -13,10 +15,21 @@ from . import hd_stages_ms as M1
 from . import hd_stages_ms2 as M2
 from .hd_stages_ms1 import walkway
 
-# ---------------------------------------------------------------------------- mission 1, a shore at sunset / un rivage au couchant
+# ---------------------------------------------------------------------------- mission 1, a shore in full daylight / un rivage en plein jour
+light("ms3_day", "dore", sky=[(0.0, (30, 96, 186)), (0.32, (70, 146, 222)), (0.52, (140, 196, 236)), (0.62, (206, 230, 240)), (0.64, (120, 190, 214)), (1.0, (90, 160, 180))],
+      sun=(0.24, 0.26), glare=(120, 120, 96), haze=(186, 216, 232), wall=(0.92, 0.90, 0.84), lamps=0.0, cast=(40, 14), shadow=(96, 116, 160), rim=(255, 250, 230),
+      sunc=(255, 252, 240), dust=(250, 246, 226), clouds=((255, 255, 255), (150, 178, 214), 1.0), grade=grading(122, 1.18, (1.0, 0), (1.0, 1), (1.02, 2)))
+DAYSEA = ((236, 250, 250), (150, 214, 226), (30, 110, 140), (70, 170, 190))
+# the same shore at sunset, for the end of the mission (its boss is fought under an orange sky) / le même au couchant
 light("ms3_sunset", "cine", sky=[(0.0, (24, 30, 70)), (0.2, (70, 60, 110)), (0.38, (190, 100, 90)), (0.50, (250, 160, 80)), (0.60, (255, 204, 116)), (0.63, (206, 124, 80)), (1.0, (90, 60, 60))],
       sun=(0.58, 0.585), glare=(170, 90, 30), haze=(196, 120, 90), wall=(0.56, 0.46, 0.46), lamps=0.3, clouds=((255, 180, 110), (96, 70, 100), 0.9))
 SUNSEA = ((255, 214, 140), (255, 170, 96), (110, 60, 60), (160, 90, 70))
+SHORES = {
+    "day": dict(mood="ms3_day", cover=116, stretch=1.7, glare=1100, disc=(255, 255, 244), sea=(48, 150, 176), glints=DAYSEA, head=(96, 128, 84), sand=(232, 212, 158),
+                pool=(56, 140, 150), pool_glints=((236, 250, 246), (150, 210, 210), (30, 96, 104), (50, 120, 124)), haze=((206, 232, 240), 0.2), front=(226, 204, 150)),
+    "dusk": dict(mood="ms3_sunset", cover=134, stretch=3.0, glare=1500, disc=(255, 232, 180), sea=(150, 92, 70), glints=SUNSEA, head=(92, 96, 70), sand=(206, 178, 132),
+                 pool=(96, 70, 62), pool_glints=((255, 200, 130), (200, 120, 80), (50, 40, 44), (60, 50, 50)), haze=((230, 150, 110), 0.22), front=(198, 170, 126)),
+}
 
 
 def mangrove(sh, x, wy, h, s, rng):
@@ -37,22 +50,24 @@ def mangrove(sh, x, wy, h, s, rng):
         leaves(sh, px, py, h * 0.17, h * 0.09, s, rng, LEAF, tone=0.8 + 0.4 * i / 8)
 
 
-def beach(W, H, s, seed=231):
-    """Mission 1. A shore as the sun goes down into the sea: wrecks half in the sand, palms, then mangroves over still
-    water and a landing stage of planks. / Un rivage quand le soleil descend dans la mer : des épaves à demi dans le
-    sable, des palmiers, puis une mangrove au-dessus d'une eau calme et un ponton de planches."""
-    mood = MOODS["ms3_sunset"]
+def beach(W, H, s, seed=231, look="day"):
+    """Mission 1. A shore in full daylight, a blue sky and a green sea (the mission is played by day; it was drawn at
+    sunset until 1.42): wrecks half in the sand, palms, then mangroves over still water and a landing stage of planks.
+    / Un rivage en plein jour, ciel bleu et mer verte : des épaves à demi dans le sable, des palmiers, puis une mangrove
+    au-dessus d'une eau calme et un ponton de planches."""
+    lk = SHORES[look]
+    mood = MOODS[lk["mood"]]
     rng, tw = begin(W, s, seed)
     hz = int(H * 0.62)
-    sky, sun, layers, _ = heaven(W, H, s, tw, rng, mood, cover=134, stretch=3.0, glare=1500)
-    layers.append(sea(tw, H - hz, s, rng, mood, (150, 92, 70), SUNSEA, hz, sunx=sun[0], depth=0.2))
+    sky, sun, layers, _ = heaven(W, H, s, tw, rng, mood, cover=lk["cover"], stretch=lk["stretch"], glare=lk["glare"], disc=lk["disc"])
+    layers.append(sea(tw, H - hz, s, rng, mood, lk["sea"], lk["glints"], hz, sunx=sun[0], depth=0.2))
 
     h = int(190 * s)                                                 # a headland far away / une pointe au loin
     sh = Sheet(tw, h, s)
     base = h - 1
     fn = hd_bg.periodic(tw, rng, 3, 26 * s)
     top = lambda x: base - 30 * s - max(0.0, fn(x) + 14 * s)
-    sh.poly([(0, h)] + [(x, top(x)) for x in range(0, tw + 1, 10)] + [(tw, h)], (92, 96, 70))
+    sh.poly([(0, h)] + [(x, top(x)) for x in range(0, tw + 1, 10)] + [(tw, h)], lk["head"])
     x = 0.0
     while x < tw:
         if top(x) < base - 40 * s:
@@ -66,9 +81,9 @@ def beach(W, H, s, seed=231):
     gy = base - 40 * s
     wy = base - 52 * s
     m0 = tw * 0.52                                                   # where the mangrove begins / le début de la mangrove
-    sand = (206, 178, 132)
+    sand = lk["sand"]
     fn = hd_bg.periodic(tw, rng, 4, 7 * s)
-    water(sh, m0 - 40 * s, tw, wy, h, s, rng, (96, 70, 62), ((255, 200, 130), (200, 120, 80), (50, 40, 44), (60, 50, 50)), dense=1.5)
+    water(sh, m0 - 40 * s, tw, wy, h, s, rng, lk["pool"], lk["pool_glints"], dense=1.5)
     bf = hd_bg.periodic(tw, rng, 3, 16 * s)                          # the beach rising behind / la plage qui monte derrière
     berm = lambda x: gy - 64 * s + bf(x) + max(0.0, x - (m0 - 420 * s)) * 0.22
     sh.poly([(0, h)] + [(x, berm(x)) for x in range(0, int(m0 - 40 * s), 8)] + [(m0 - 40 * s, h)], shade(sand, 0.92))
@@ -113,14 +128,14 @@ def beach(W, H, s, seed=231):
         sh.line([(px, wy - 34 * s), (px, wy + 20 * s)], shade(WOOD, 0.9), 3 * s, "cast")
     boat_wreck(sh, tw - 330 * s, wy + 14 * s, 170 * s, s, rng, (90, 72, 56))
     img = sh.finish(rng, mood, depth=0.03, tex=0.8)
-    haze_band(img, int(wy - 50 * s), int(wy + 20 * s), (230, 150, 110), 0.22)
+    haze_band(img, int(wy - 50 * s), int(wy + 20 * s), *lk["haze"])
     layers.append({"img": img, "y": H - h - int(30 * s), "f": 0.38, "stage": "mid", "lights": some(rng, sh.lamps, LIGHTS)})
 
     def drift(sh, x, gy, s, rng):
         sh.line([(x, gy + 4 * s), (x + 70 * s, gy - 8 * s), (x + 120 * s, gy - 2 * s)], (150, 130, 104), 6 * s, "cast")
         sh.line([(x + 60 * s, gy - 6 * s), (x + 84 * s, gy - 30 * s)], (150, 130, 104), 3.4 * s, "cast")
         return 120 * s
-    layers.append(front(tw, H, s, rng, mood, (198, 170, 126), (t_rocks(((120, 104, 92),)), drift, t_crates, drift), gap=(160, 420), bands=(0.6,), tex=0.6, bump=0.3))
+    layers.append(front(tw, H, s, rng, mood, lk["front"], (t_rocks(((120, 104, 92),)), drift, t_crates, drift), gap=(160, 420), bands=(0.6,), tex=0.6, bump=0.3))
     amb = {"stars": (), "horizon": hz, "sun": sun, "explosions": True, "plane": "bomber", "plane_color": (70, 60, 70), "dust": mood["dust"],
            "window": (255, 170, 80), "hooks": {}}
     return close(sky, layers, W, tw, mood, amb)
@@ -477,4 +492,79 @@ def launch_site(W, H, s, seed=235):
     return close(sky, layers, W, tw, mood, amb)
 
 
-PLACES = {"ms3_beach": beach, "ms3_night": night_snow, "ms3_harbour": storm_harbour, "ms3_pyramid": desert_pyramid, "ms3_launch": launch_site}
+# ---------------------------------------------------------------------------- mission 1, under the sea / sous la mer
+light("ms3_deep", "cine", sky=[(0.0, (150, 226, 200)), (0.12, (70, 180, 160)), (0.4, (22, 110, 112)), (0.75, (10, 62, 76)), (1.0, (6, 36, 52))],
+      sun=(0.42, 0.0), glare=(70, 120, 100), haze=(24, 96, 100), dust=(200, 250, 230), wall=(0.42, 0.66, 0.60), shadow=(40, 84, 96), rim=(150, 236, 210), lamps=0.0,
+      sunc=(190, 250, 224), clouds=None, cast=(20, 10), grade=grading(108, 1.2, (0.86, 0), (1.04, 2), (1.02, 4)))
+WEED = ((40, 120, 84), (54, 140, 90), (30, 100, 80), (70, 150, 96))
+DEEPROCK = ((70, 104, 100), (60, 92, 92), (82, 116, 106), (52, 84, 88))
+
+
+def kelp(sh, x, base, h, s, rng):
+    """A long weed swaying up from the bottom. / Une longue algue qui monte du fond."""
+    col = shade(rng.choice(WEED), rng.uniform(0.8, 1.1))
+    ph = rng.uniform(0, math.tau)
+    pts = [(x + math.sin(ph + i * 0.7) * 9 * s, base - h * i / 12) for i in range(13)]
+    sh.line(pts, shade(col, 0.7), 2.6 * s, "cast")
+    for i, (px, py) in enumerate(pts[2:]):
+        sx = 1 if i % 2 else -1
+        sh.poly([(px, py), (px + sx * 16 * s, py - 10 * s), (px + sx * 20 * s, py - 22 * s), (px + sx * 4 * s, py - 12 * s)], col)
+
+
+def deep(W, H, s, seed=236):
+    """Mission 1, the way under the sea: green water lit from above, walls and pillars of rock, the wreck of a ship of
+    iron on the bottom, tall weeds. / La mission 1 par le fond : une eau verte éclairée d'en haut, des parois et des
+    piliers de roche, l'épave d'un navire de fer posée au fond, de grandes algues."""
+    mood = MOODS["ms3_deep"]
+    rng, tw = begin(W, s, seed)
+    sky, sun, layers, _ = heaven(W, H, s, tw, rng, mood, cover=0, disc=(220, 255, 236), glare=1500)
+
+    h = int(430 * s)                                                 # pillars lost in the water / des piliers perdus dans l'eau
+    sh = Sheet(tw, h, s)
+    base = h - 1
+    x = rng.uniform(10, 120) * s
+    while x < tw - 260 * s:
+        w = min(tw - x - 10 * s, rng.uniform(220, 420) * s)
+        top = crest(x, x + w, rng.uniform(200, 400) * s, base, None, 90 * s, 90 * s, 0.45, rng=rng, step=44 * s)
+        cliff(sh, x, x + w, top, base, s, rng, rng.choice(DEEPROCK), strata=False)
+        x += w + rng.uniform(80, 320) * s
+    layers.append({"img": sh.finish(rng, mood, depth=0.62, blur=1.2, tex=0.5), "y": H - int(40 * s) - h, "f": 0.16, "stage": "far"})
+
+    h = int(450 * s)                                                 # the bottom itself / le fond lui-même
+    sh = Sheet(tw, h, s)
+    base = h - 1
+    fn = hd_bg.periodic(tw, rng, 4, 10 * s)
+    floor = lambda x: base - 36 * s + fn(x)
+    sh.poly([(0, h)] + [(x, floor(x)) for x in range(0, tw + 1, 8)] + [(tw, h)], (96, 128, 108))
+    for k0, k1, hh in ((0.01, 0.17, 420), (0.42, 0.53, 300), (0.75, 0.91, 440)):                    # the walls / les parois
+        top = crest(tw * k0, tw * k1, hh * s, base, None, 80 * s, 110 * s, 0.4, rng=rng, step=40 * s)
+        cliff(sh, tw * k0, tw * k1, top, base, s, rng, rng.choice(DEEPROCK), cap=WEED, capk=1.6)
+    bow_wreck(sh, tw * 0.21, floor(tw * 0.28) + 12 * s, 400 * s, 270 * s, s, rng, ((78, 108, 100), (70, 96, 92), (92, 120, 104), (64, 90, 92), (104, 110, 90)))
+    for k in (0.19, 0.38, 0.56, 0.62, 0.68, 0.72, 0.93, 0.97):
+        px = tw * k + rng.uniform(-20, 20) * s
+        for i in range(rng.randint(2, 4)):
+            kelp(sh, px + i * 26 * s, floor(px) + 8 * s, rng.uniform(120, 260) * s, s, rng)
+    for _ in range(9):
+        px = rng.uniform(0.02, 0.96) * tw
+        rock(sh, px, floor(px) + 10 * s, rng.uniform(50, 120) * s, rng.uniform(20, 50) * s, s, rng, rng.choice(DEEPROCK), WEED[1], n=5)
+    img = sh.finish(rng, mood, depth=0.05, tex=0.8)
+    beams(img, s, rng, 6, (190, 255, 230), 60, lean=-90)
+    haze_band(img, int(base - 120 * s), int(base), (20, 90, 96), 0.3)
+    layers.append({"img": img, "y": H - h - int(30 * s), "f": 0.38, "stage": "mid"})
+
+    def weeds(sh, x, gy, s, rng):
+        for i in range(3):
+            kelp(sh, x + i * 22 * s, gy + 8 * s, rng.uniform(40, 80) * s, s, rng)
+        return 70 * s
+    layers.append(front(tw, H, s, rng, mood, (78, 110, 96), (t_rocks(DEEPROCK, WEED[0]), weeds, t_rocks(DEEPROCK, WEED[2])), h=92, top=0.5, bands=(), gap=(200, 460),
+                        tex=0.5, bump=0.2))
+    amb = {"stars": (), "horizon": int(H * 0.92), "sun": sun, "explosions": False, "mist": (30, 110, 110), "dust": mood["dust"], "window": (190, 250, 224), "hooks": {}}
+    return close(sky, layers, W, tw, mood, amb)
+
+
+def beach_dusk(W, H, s, seed=231):
+    """The shore of mission 1 at sunset. / Le rivage de la mission 1 au couchant."""
+    return beach(W, H, s, seed, "dusk")
+
+
+PLACES = {"ms3_beach": beach, "ms3_dusk": beach_dusk, "ms3_deep": deep, "ms3_night": night_snow, "ms3_harbour": storm_harbour, "ms3_pyramid": desert_pyramid, "ms3_launch": launch_site}
