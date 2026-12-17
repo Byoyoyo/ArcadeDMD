@@ -2226,6 +2226,16 @@
       "1": 3000
     },
     "boss_min": 2000,
+    "mini_boss": [
+      {
+        "mission": 1,
+        "count": 3,
+        "life": [
+          300,
+          400
+        ]
+      }
+    ],
     "stages": [
       "ms_town",
       "ms_ruins",

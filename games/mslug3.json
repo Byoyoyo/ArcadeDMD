@@ -3568,6 +3568,16 @@
       "4": 4000
     },
     "boss_min": 2000,
+    "mini_boss": [
+      {
+        "mission": 1,
+        "count": 2,
+        "life": [
+          600,
+          1100
+        ]
+      }
+    ],
     "stages": [
       "ms3_beach",
       "ms3_night",
@@ -3583,6 +3593,7 @@
           "17": "pistol"
         },
         "stages": [],
+        "mini_boss": [],
         "note": "the Metal Slug 6 hack: MISSION n counts the missions played in the game (its first is Metal Slug 3's mission 4, its second mission 2, a game of 8 November 20:40 on the Metal Slug 6 hack (mslug3b6, Metal Slug 3's code with the missions in another order; memory recording, capture, 201 screenshots, 1.33 test 46)), weapon 17 is its handgun; stages empty: its missions are not Metal Slug 3's places, it keeps the backdrops of the whole series"
       }
     }

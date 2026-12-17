@@ -750,7 +750,9 @@ class MetalSlugScene:
         self.boss_rise = {}                      # entry -> when a boss's life last filled it / quand une vie l'a remplie
         self.boss_ref = None                     # the entry the boss of the mission was found in / la case du boss
         self.boss_parts = set()                  # entries filled with the boss's own life: its parts / ses morceaux
-        self.minors, self.minors_m = {}, None    # the big enemies alive this mission, a bar each (1.42) / gros ennemis
+        self.minors, self.minors_m = {}, None    # the mini-bosses alive this mission, a bar each (1.42) / mini-boss
+        self.minor_rise = {}                     # when a big life filled an entry, and how big / case remplie
+        self._mini_rules = []                    # (mission, count, lo, hi) from "mini_boss" / les groupes du jeu
         self.boss_dead_prev = None               # the game's "boss dead" flag at the previous image / le drapeau d'avant
         self.done_prev = None                    # and its "mission done" flag / et son drapeau de fin de mission
         self.complete_m = None                   # the mission the game said was complete / la mission dite finie
@@ -1156,11 +1158,10 @@ class MetalSlugScene:
     def boss_slots(self, eng):
         """The values that hold the bosses' lives: the game's "hd": {"boss_slots": [...]} (Metal Slug 4, the six enemy slots
         of the RetroAchievements notes), else boss_hp alone when the game has it. / Les valeurs qui portent la vie des boss."""
-        key = self.key
+        key = (self.key, (eng.state.meta or {}).get("system") or "")
         if self._slots_key != key:
-            g = eng.library.get(key) or {}
-            hd = g.get("hd") if isinstance(g.get("hd"), dict) else {}
-            lst = hd.get("boss_slots")
+            hd = self.hd_options(eng)                                  # the romset's own on top (the Metal Slug 6 hack
+            lst = hd.get("boss_slots")                                 # has no mini-boss groups) / celles du set
             self._slots = [x for x in lst if isinstance(x, str)] if isinstance(lst, list) else ["boss_hp"]
             flag = hd.get("boss_flag")
             self._boss_flag = flag if isinstance(flag, str) and flag else None
@@ -1185,6 +1186,12 @@ class MetalSlugScene:
             # the smallest life shown as a big enemy ("minor_min", 200 unless the game says: 256 in Metal Slug 5, whose
             # table holds 255 in entries that are no enemy, a game of 7 November 22:59, test 43) / la plus petite vie
             # montrée comme gros ennemi
+            self._mini_rules = []
+            for r in hd.get("mini_boss") or []:
+                life = r.get("life") if isinstance(r, dict) else None
+                if (isinstance(life, list) and len(life) == 2 and all(isinstance(v, int) for v in life)
+                        and isinstance(r.get("mission"), int) and isinstance(r.get("count"), int) and r["count"] >= 1):
+                    self._mini_rules.append((r["mission"], r["count"], life[0], life[1]))
             mm = hd.get("minor_min")
             self._minor_min = int(mm) if isinstance(mm, (int, float)) and not isinstance(mm, bool) and mm > BOSS_MIN else BOSS_MIN
             self._slots_key = key
@@ -2336,49 +2343,54 @@ class MetalSlugScene:
             self._draw_credits(screen, credits, cx, S(14 + 418 - 34), now)
 
     MINOR_BARS = 3                               # big enemies shown at once / gros ennemis montrés à la fois
-    MINOR_KEEP = 60.0                            # a big enemy neither hit nor changed that long is gone / parti
+    MINOR_KEEP = 120.0                           # a mini-boss neither hit nor changed that long is gone / parti
 
     def _track_minors(self, cur, now, playing):
-        """The big enemies of the mission, each kept with its bar from the moment a big life fills its entry or is hit,
-        until the entry empties, holds something else, or is left alone a minute: not only the one being shot (the three
-        towers of Metal Slug 2's first mission, 400 each, a game of 7 November, 110 s: hit one by one over 35 s), and not
-        forgotten when a soldier dies. / Les gros ennemis de la mission, chacun avec sa barre tant qu'il vit, pas seulement
-        celui qu'on frappe, et pas oubliés quand un soldat meurt."""
+        """The mini-bosses of the mission, each kept with its bar until it falls. Only the groups the game's file names
+        ("mini_boss" in its "hd" block: a mission, how many come at once, the range of their lives) are mini-bosses: the
+        three towers of Metal Slug 2's first mission (300 each, 400 with two players, games of 6 and 7 November), the two
+        crabs of Metal Slug 3's (710 and 800, a game of 7 November, 110 s). Any other big enemy keeps the quiet bar it
+        had, ENEMY, while it is being hit (test6 gave them all a MINI-BOSS bar: seen on the beach of Metal Slug 3, where
+        there is none). A group is taken when that many lives of the range fill their entries within two seconds; a bar
+        then stays until its entry empties or holds something else, through a soldier's death.
+        / Les mini-boss de la mission, une barre chacun jusqu'à leur chute. Seuls les groupes nommés par le fichier du
+        jeu en sont ; tout autre gros ennemi garde sa barre discrète, ENNEMI, tant qu'on le frappe."""
         if playing:
             self.minors_on = now
         if self.mission != self.minors_m or now - getattr(self, "minors_on", now) > 10.0:   # another mission, or nobody
-            self.minors, self.minors_m = {}, self.mission                              # playing for 10 s / personne
-        big = self._boss_big
+            self.minors, self.minors_m, self.minor_rise = {}, self.mission, {}         # playing for 10 s / personne
+        rules = [r for r in self._mini_rules if r[0] == self.mission]
         for slot, hp in cur.items():
             prev = self.boss_prev.get(slot)
             M = self.minors.get(slot)
             if M is not None:
-                if hp is None or hp <= 0 or hp > M["top"] * 1.5 or now - M["seen"] > self.MINOR_KEEP or slot == self.boss_ref:
+                if hp is None or hp <= 0 or hp > M["top"] or now - M["seen"] > self.MINOR_KEEP or slot == self.boss_ref:
                     del self.minors[slot]
                 elif hp != M["hp"]:
-                    if hp < M["hp"]:
-                        M["hit_t"] = now
-                    M["hp"], M["top"], M["seen"] = hp, max(M["top"], hp), now
+                    M["hp"], M["hit_t"], M["seen"] = hp, now, now
                 continue
-            if (not playing or hp is None or prev is None or not BOSS_MIN <= hp <= BOSS_MAX or slot in self.boss_parts
-                    or slot == self.boss_ref or (big is not None and hp >= big)):
-                continue
-            filled = prev < BOSS_MIN or prev > BOSS_MAX
-            if filled or hp < prev:                                    # filled, or a big life hit / remplie ou touchée
-                self.minors[slot] = {"hp": hp, "top": hp if filled else prev, "hit_t": -99.0 if filled else now, "seen": now}
+            if hp is None or not BOSS_MIN <= hp <= BOSS_MAX:
+                self.minor_rise.pop(slot, None)
+            elif prev is not None and not BOSS_MIN <= prev <= BOSS_MAX and playing:
+                self.minor_rise[slot] = (now, hp)                      # a big life fills an entry / une case se remplit
+        for _, count, lo, hi in rules:
+            new = [slot for slot, (t, top) in self.minor_rise.items()
+                   if now - t <= 2.0 and lo <= top <= hi and slot not in self.minors and slot not in self.boss_parts
+                   and slot != self.boss_ref and cur.get(slot) is not None and 0 < cur[slot] <= top]
+            if len(new) >= count:
+                for slot in new:
+                    top = self.minor_rise[slot][1]
+                    self.minors[slot] = {"hp": cur[slot], "top": top, "hit_t": now if cur[slot] < top else -99.0, "seen": now}
 
     def minor_bars(self, B, now):
-        """The big enemies alive, a bar each, in the order of their entries so that a bar keeps its place (the two crabs
-        of Metal Slug 3's mission 1, 650 and 800, side by side in a game of 7 November, 110 s; the three towers of Metal
-        Slug 2's). [(hp, top, hit_t)], empty when none is left. / Les gros ennemis en vie, une barre chacun."""
+        """The mini-bosses alive, a bar each, in the order of their entries so that a bar keeps its place.
+        [(hp, top, hit_t)], empty when none is left. / Les mini-boss en vie, une barre chacun."""
         out = []
         order = lambda slot: (str(slot[0]), slot[1]) if isinstance(slot, tuple) else (str(slot), 0)
         for slot, M in self.minors.items():
             if B is not None and slot == B.get("slot") and B["down"] is not None:
                 continue
             out.append((order(slot), M["hp"], M["top"], M["hit_t"]))
-        if B is not None and B["down"] is None and B.get("slot") is not None and B["slot"] not in self.minors:
-            out.append((order(B["slot"]), B["hp"], B["top"], B["hit_t"]))     # its own, down to its last point
         if len(out) > self.MINOR_BARS:                                 # the latest hit / les dernières touchées
             keep = sorted(out, key=lambda b: b[3], reverse=True)[:self.MINOR_BARS]
             out = [b for b in out if b in keep]
