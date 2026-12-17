@@ -295,6 +295,31 @@
         "type": "be",
         "bytes": 2,
         "note": "the game's end-of-mission counter (RetroAchievements note 'Counters related to the end of the stage'): 65535 while playing; 26 to 0 over the boss's wreck, then about 150 to 0 while MISSION n COMPLETE is written, 41 to 0 on the fade, 18 to 0 on the next MISSION START (153 at 397.4 s of a game of 7 November 00:48, mission 1, the text on his screenshot of 400 s; 155 at 281.9 s of a game of 8 November 20:40 on the Metal Slug 6 hack (mslug3b6, Metal Slug 3's code with the missions in another order; memory recording, capture, 201 screenshots, 1.33 test 46), its first mission being Metal Slug 3's mission 4): mission_done when it enters 100..200"
+      },
+      "camera_x": {
+        "addr": "0x10E362",
+        "type": "be",
+        "bytes": 2,
+        "valid": [
+          0,
+          30000
+        ],
+        "note": "where the screen is along the part of the mission being played, in pixels of the game (found in the memory recorded in a game of 7 November: 0 to 1520 along the beach of mission 1 in 41 s, back to 0 at the way under the sea, 0 to 3968 along it, then on without a stop while its boss is fought); the backdrop stands there"
+      },
+      "section": {
+        "addr": "0x10040D",
+        "type": "u8",
+        "valid": [
+          0,
+          9
+        ],
+        "note": "the part of the mission being played, counted from 0 (same recording: 0 on the beach, 1 from 59 s under the sea, 2 from 284 s to the end, 0 again at the next mission; the same count in the two missions of a game of 8 November)"
+      },
+      "area": {
+        "addr": "0x10E358",
+        "type": "be",
+        "bytes": 4,
+        "note": "the map the game is drawing, an address in its ROM (same recording: 1007980 on the beach and at the boss of mission 1, 216638 then 216654 under the sea, 61 s to 288 s)"
       }
     }
   },
@@ -3585,6 +3610,22 @@
       "ms3_pyramid",
       "ms3_launch"
     ],
+    "places": [
+      {
+        "mission": 1,
+        "area": [
+          216638,
+          216654
+        ],
+        "stage": "ms3_deep"
+      },
+      {
+        "mission": 1,
+        "section": 2,
+        "stage": "ms3_dusk"
+      }
+    ],
+    "camera_k": 0.5,
     "note": "where the bosses' lives are: the whole table of objects (_hps). The entry filled with the life the mission's boss starts with (boss_life: the Huge Hermit 5000 from a game of 7 November 00:48, mission 1; Sol Dae Rokker 4000 in mission 4, one entry, from a game of 8 November 20:40 on the Metal Slug 6 hack (mslug3b6, Metal Slug 3's code with the missions in another order; memory recording, capture, 201 screenshots, 1.33 test 46)) is the boss, named after the mission; in a mission not listed yet, a life of boss_min or more; any other life of 200 or more is a big enemy with a quiet bar. mission_done (end_count) shows MISSION COMPLETE when the game writes it. dynamic: the lively screen (1.40). Its show starts on mission_ending, the end-of-mission counter away from 65535 (26 to 0 over the boss's wreck, 12.2 and 12.6 s before the next mission in two recorded games, hence show_time 11; the counter also runs on the MISSION START screens, where no boss is down and no show starts)",
     "per_game": {
       "mslug3b6": {
@@ -3594,6 +3635,7 @@
         },
         "stages": [],
         "mini_boss": [],
+        "places": [],
         "note": "the Metal Slug 6 hack: MISSION n counts the missions played in the game (its first is Metal Slug 3's mission 4, its second mission 2, a game of 8 November 20:40 on the Metal Slug 6 hack (mslug3b6, Metal Slug 3's code with the missions in another order; memory recording, capture, 201 screenshots, 1.33 test 46)), weapon 17 is its handgun; stages empty: its missions are not Metal Slug 3's places, it keeps the backdrops of the whole series"
       }
     }

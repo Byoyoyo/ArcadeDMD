@@ -850,6 +850,7 @@ class Backdrop:
         self.theme = theme
         self.scroll = 0.0
         self.speed = 0.0
+        self.follow = None            # a scroll to stand at, given by the scene (the game's own camera, 1.42), else None
         self.last = None
         self.wipe = None
         self.amb_state = {}
@@ -1072,8 +1073,15 @@ class Backdrop:
         if self.asked is not None and (self.ready(self.asked[0]) or self.asked[0] in self.failed):
             self.set_theme(self.asked[0], now, self.asked[1])           # the backdrop asked for is ready / il est prêt
         target = 0.0 if self.static else (0.25 + 1.25 * max(0.0, move) - 0.35 * max(0.0, -move)) * 70 * self.s
-        self.speed += (target - self.speed) * min(1.0, dt * 2.5)
-        self.scroll += self.speed * dt
+        if self.follow is not None and not self.static:
+            # the scene gives the place to show (the camera of the game): the backdrop goes there and stays, at once when
+            # it is far (another part of the mission) / la scène donne l'endroit : le décor y va et y reste
+            gap = self.follow - self.scroll
+            self.scroll = self.follow if abs(gap) > 500 * self.s else self.scroll + gap * min(1.0, dt * 8.0)
+            self.speed = 0.0
+        else:
+            self.speed += (target - self.speed) * min(1.0, dt * 2.5)
+            self.scroll += self.speed * dt
         b = self.built.get(self.theme)
         if b is not None and b["amb"].get("drift"):                 # a stage that moves by itself (the boat in China)
             self.scroll += b["amb"]["drift"] * self.s * dt          # un décor qui avance tout seul (le bateau en Chine)

@@ -711,6 +711,7 @@ class MetalSlugScene:
         self._stages = list(hd_stages.MISSION_STAGES)
         self._boss_stages = {}                   # mission -> the backdrop its boss brings / le décor que son boss amène
         self._boss_theme = None                  # the one on the screen now, if any / celui qui est à l'écran
+        self._places, self._place_theme, self._place_m, self._cam_k = [], None, None, 1.0   # parts of a mission (1.42)
         self.credits = None
         self.coin_t = -99.0
         self.time_v = None
@@ -1150,6 +1151,7 @@ class MetalSlugScene:
         self.time_v = _n(vals.get("time"))
         self._boss(vals, now, anyone and not attract, self.boss_slots(eng))
         self._boss_backdrop(stages, now)
+        self._place_backdrop(stages, vals, now, anyone and not attract)
         self.fx.update(now)
         if self.dyn:
             self.live.update(vals, now, anyone, attract)
@@ -1487,8 +1489,39 @@ class MetalSlugScene:
                 if str(k).isdigit() and v in hd_stages.hd_bg.BUILDERS:
                     self._boss_stages[int(k)] = v
             self._boss_theme = None
-            self.bd.prebuild(self._stages + [v for v in self._boss_stages.values() if v not in self._stages])
+            # the place of a part of a mission ("places": a mission, and the "area" the game is in or the "section" it
+            # has reached, both read in its memory): the way under the sea of Metal Slug 3's first mission, the sunset
+            # of its end / le lieu d'une partie de mission, d'après la zone ou la section lues dans la mémoire du jeu
+            self._places = []
+            for r in hd.get("places") or []:
+                if isinstance(r, dict) and isinstance(r.get("mission"), int) and r.get("stage") in hd_stages.hd_bg.BUILDERS:
+                    area = r.get("area")
+                    self._places.append((r["mission"], set(area) if isinstance(area, list) else None,
+                                         r["section"] if isinstance(r.get("section"), int) else None, r["stage"]))
+            self._place_theme = self._place_m = None
+            k = hd.get("camera_k")
+            self._cam_k = float(k) if isinstance(k, (int, float)) and not isinstance(k, bool) and k > 0 else 1.0
+            more = list(self._boss_stages.values()) + [r[3] for r in self._places]
+            self.bd.prebuild(self._stages + [v for v in dict.fromkeys(more) if v not in self._stages])
         return self._stages
+
+    def _place_backdrop(self, stages, vals, now, playing):
+        """The backdrop of the part of the mission being played, when the game's file names one, the mission's own
+        otherwise. / Le décor de la partie de mission en cours quand le fichier du jeu en nomme un."""
+        m = self.mission
+        if m != self._place_m:                                         # another mission: its own backdrop comes by
+            self._place_theme, self._place_m = None, m                 # itself / une autre mission : son décor vient seul
+        want = None
+        if playing and m is not None:
+            area, sec = _n(vals.get("area")), _n(vals.get("section"))
+            for mission, areas, section, stage in self._places:
+                if mission == m and (areas is None or area in areas) and (section is None or sec == section):
+                    want = stage
+                    break
+        if want == self._place_theme or self._boss_theme is not None:
+            return
+        self.bd.set_theme(want if want is not None else mission_stage(stages, m), now)
+        self._place_theme = want
 
     def _boss_backdrop(self, stages, now):
         """The backdrop of the mission's boss while it is fought, the mission's own before and after. A big enemy that is
@@ -2209,6 +2242,11 @@ class MetalSlugScene:
         move = max([P.move for P in self.players.values() if self.playing(P)] or [0.0])
         if self._attract(vals):
             move = -0.15
+        # the backdrop stands where the game's camera is when the game gives it ("camera_x": Metal Slug 3, 1.42): it moves
+        # when the screen of the game moves and stops with it / le décor se tient là où est la caméra du jeu
+        cam = _n(vals.get("camera_x"))
+        on = cam is not None and not self._attract(vals) and any(self.playing(P) for P in self.players.values())
+        self.bd.follow = cam * self._cam_k * self.bd.s if on else None
         self.bd.draw(target, now, move)
         self.fx.draw(target, "back")
         if self._attract(vals):
